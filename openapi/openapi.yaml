@@ -1,0 +1,921 @@
+openapi: 3.1.0
+info:
+  title: Proofmark API
+  version: 0.1.0
+  description: >
+    Contract source for Proofmark. Frontend and backend read this spec; if code and spec
+    disagree, update this file first. Mock with: prism mock openapi/openapi.yaml -p 4010
+servers:
+  - url: http://127.0.0.1:4010
+    description: Local Prism mock
+  - url: https://api.proofmark.example
+    description: Production (placeholder)
+
+tags:
+  - name: lookup
+  - name: contracts
+  - name: activity
+  - name: guard
+  - name: demo
+  - name: internal
+  - name: health
+
+components:
+  parameters:
+    Network:
+      name: network
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Network'
+    ContractId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Contract ID (C...) or 32-byte hex wasm hash.
+  schemas:
+    Network:
+      type: string
+      enum: [testnet, mainnet]
+
+    Level:
+      type: string
+      enum: [MATCHED, ATTESTED, BUILT_IN, NONE, MISMATCH]
+
+    CheckMethod:
+      type: string
+      enum: [META_PARSE, SEP55_ATTESTATION, SEP58_REBUILD, STELLAR_EXPERT]
+
+    CheckStatus:
+      type: string
+      enum: [QUEUED, RUNNING, PASSED, FAILED, NOT_APPLICABLE, ERROR]
+
+    Decision:
+      type: string
+      enum: [OK, WARN, BLOCK]
+
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [BAD_REQUEST, NOT_FOUND, RPC_DOWN, RATE_LIMITED, REBUILD_FAILED, INTERNAL, UNAUTHORIZED, CONFLICT, INVALID_TX]
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+      example:
+        error:
+          code: NOT_FOUND
+          message: Contract not found.
+
+    Verdict:
+      type: object
+      required: [level, label, reason, checkedAt, staleness]
+      properties:
+        level:
+          $ref: '#/components/schemas/Level'
+        label:
+          type: string
+        reason:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+        staleness:
+          type: string
+          enum: [fresh, stale]
+      example:
+        level: MATCHED
+        label: "Verified: rebuilt and matched"
+        reason: "We rebuilt this from github:proofmark/orbit-vault at 9f2c1ab and got identical code."
+        checkedAt: "2026-12-20T12:00:00Z"
+        staleness: fresh
+
+    Check:
+      type: object
+      required: [id, method, status, summary, details, startedAt, finishedAt]
+      properties:
+        id:
+          type: string
+        method:
+          $ref: '#/components/schemas/CheckMethod'
+        status:
+          $ref: '#/components/schemas/CheckStatus'
+        summary:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      example:
+        id: chk_01
+        method: SEP58_REBUILD
+        status: PASSED
+        summary: "We rebuilt this from github:proofmark/orbit-vault at 9f2c1ab and got identical code."
+        details:
+          wasmHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+          rebuiltHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+          sourceRepo: "github:proofmark/orbit-vault"
+          gitCommit: "9f2c1ab"
+        startedAt: "2026-12-20T11:58:00Z"
+        finishedAt: "2026-12-20T12:00:00Z"
+
+    WasmInfo:
+      type: object
+      required: [hash, sizeBytes, sourceRepo, homeDomain, gitCommit, build, attestation]
+      properties:
+        hash:
+          type: string
+        sizeBytes:
+          type: integer
+          nullable: true
+        sourceRepo:
+          type: string
+          nullable: true
+        homeDomain:
+          type: string
+          nullable: true
+        gitCommit:
+          type: string
+          nullable: true
+        build:
+          type: object
+          nullable: true
+          additionalProperties: true
+        attestation:
+          type: object
+          nullable: true
+          additionalProperties: true
+      example:
+        hash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+        sizeBytes: 48210
+        sourceRepo: "github:proofmark/orbit-vault"
+        homeDomain: "proofmark.example"
+        gitCommit: "9f2c1ab"
+        build:
+          image: "docker.io/stellar/stellar-cli@sha256:abc123"
+        attestation:
+          attestor: "https://github.com/proofmark/orbit-vault/.github/workflows/release.yml@refs/tags/v1.0.0"
+
+    ContractInfo:
+      type: object
+      required: [id, network, wasmHash, displayName, registry, isBuiltIn]
+      properties:
+        id:
+          type: string
+        network:
+          $ref: '#/components/schemas/Network'
+        wasmHash:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        registry:
+          type: object
+          nullable: true
+          additionalProperties: true
+        isBuiltIn:
+          type: boolean
+      example:
+        id: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        network: testnet
+        wasmHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+        displayName: "orbit-vault"
+        registry:
+          name: "orbit-vault"
+        isBuiltIn: false
+
+    ContractDetail:
+      type: object
+      required: [contract, wasm, verdict, checks]
+      properties:
+        contract:
+          $ref: '#/components/schemas/ContractInfo'
+        wasm:
+          allOf:
+            - $ref: '#/components/schemas/WasmInfo'
+          nullable: true
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Check'
+
+    LookupResult:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [contract, wasm, many, not_found, invalid]
+        network:
+          $ref: '#/components/schemas/Network'
+        contractId:
+          type: string
+        wasmHash:
+          type: string
+        matches:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    GuardContract:
+      type: object
+      required: [contractId, wasmHash, level, label, reason, isBuiltIn]
+      properties:
+        contractId:
+          type: string
+        wasmHash:
+          type: string
+          nullable: true
+        level:
+          $ref: '#/components/schemas/Level'
+        label:
+          type: string
+        reason:
+          type: string
+        isBuiltIn:
+          type: boolean
+
+    GuardInspectRequest:
+      type: object
+      required: [unsignedTxXdr, network]
+      properties:
+        unsignedTxXdr:
+          type: string
+          minLength: 1
+        network:
+          $ref: '#/components/schemas/Network'
+        sourceAccount:
+          type: string
+        demoLabel:
+          type: string
+          enum: [real, copycat]
+
+    GuardResult:
+      type: object
+      required: [inspectionId, network, decision, summary, contracts, blockedBy, checkedAt, unsignedTxXdrHash]
+      properties:
+        inspectionId:
+          type: string
+        network:
+          $ref: '#/components/schemas/Network'
+        decision:
+          $ref: '#/components/schemas/Decision'
+        summary:
+          type: string
+        contracts:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardContract'
+        blockedBy:
+          type: array
+          items:
+            type: string
+        checkedAt:
+          type: string
+          format: date-time
+        unsignedTxXdrHash:
+          type: string
+
+    ActivityItem:
+      type: object
+      required: [type, at]
+      properties:
+        type:
+          type: string
+          enum: [check, guard]
+        at:
+          type: string
+          format: date-time
+        network:
+          $ref: '#/components/schemas/Network'
+        contractId:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        level:
+          $ref: '#/components/schemas/Level'
+        decision:
+          $ref: '#/components/schemas/Decision'
+        contractCount:
+          type: integer
+        txHash:
+          type: string
+          nullable: true
+
+    Health:
+      type: object
+      required: [ok, network, time]
+      properties:
+        ok:
+          type: boolean
+        network:
+          $ref: '#/components/schemas/Network'
+        time:
+          type: string
+          format: date-time
+
+paths:
+  /v1/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Health check
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Health'
+              example:
+                data:
+                  ok: true
+                  network: testnet
+                  time: "2026-12-20T12:00:00Z"
+
+  /v1/lookup:
+    get:
+      tags: [lookup]
+      operationId: lookup
+      summary: Look up a contract ID, wasm hash, or registry name
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: network
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Network'
+      responses:
+        '200':
+          description: Lookup result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LookupResult'
+              examples:
+                contract:
+                  value:
+                    data:
+                      kind: contract
+                      network: testnet
+                      contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                many:
+                  value:
+                    data:
+                      kind: many
+                      network: testnet
+                      matches:
+                        - kind: contract
+                          contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                          displayName: "orbit-vault"
+                        - kind: contract
+                          contractId: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                          displayName: "orbit-vault-copycat"
+                not_found:
+                  value:
+                    data:
+                      kind: not_found
+                invalid:
+                  value:
+                    data:
+                      kind: invalid
+        '400':
+          description: Bad request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /v1/contracts/{network}/{id}:
+    get:
+      tags: [contracts]
+      operationId: getContract
+      summary: Get contract detail and verdict
+      parameters:
+        - $ref: '#/components/parameters/Network'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Contract detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContractDetail'
+              examples:
+                matched:
+                  value:
+                    data:
+                      contract:
+                        id: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                        network: testnet
+                        wasmHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+                        displayName: "orbit-vault"
+                        registry:
+                          name: "orbit-vault"
+                        isBuiltIn: false
+                      wasm:
+                        hash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+                        sizeBytes: 48210
+                        sourceRepo: "github:proofmark/orbit-vault"
+                        homeDomain: "proofmark.example"
+                        gitCommit: "9f2c1ab"
+                        build:
+                          image: "docker.io/stellar/stellar-cli@sha256:abc123"
+                        attestation:
+                          attestor: "https://github.com/proofmark/orbit-vault/.github/workflows/release.yml@refs/tags/v1.0.0"
+                      verdict:
+                        level: MATCHED
+                        label: "Verified: rebuilt and matched"
+                        reason: "We rebuilt this from github:proofmark/orbit-vault at 9f2c1ab and got identical code."
+                        checkedAt: "2026-12-20T12:00:00Z"
+                        staleness: fresh
+                      checks:
+                        - id: chk_01
+                          method: META_PARSE
+                          status: PASSED
+                          summary: "Read contract metadata."
+                          details:
+                            wasmHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+                          startedAt: "2026-12-20T11:59:50Z"
+                          finishedAt: "2026-12-20T11:59:50Z"
+                        - id: chk_02
+                          method: SEP55_ATTESTATION
+                          status: PASSED
+                          summary: "GitHub signed a record that this exact code was built from github:proofmark/orbit-vault at 9f2c1ab."
+                          details:
+                            signerWorkflow: "https://github.com/proofmark/orbit-vault/.github/workflows/release.yml@refs/tags/v1.0.0"
+                          startedAt: "2026-12-20T11:59:51Z"
+                          finishedAt: "2026-12-20T11:59:55Z"
+                        - id: chk_03
+                          method: SEP58_REBUILD
+                          status: PASSED
+                          summary: "We rebuilt this from github:proofmark/orbit-vault at 9f2c1ab and got identical code."
+                          details:
+                            rebuiltHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+                          startedAt: "2026-12-20T11:58:00Z"
+                          finishedAt: "2026-12-20T12:00:00Z"
+                none_copycat:
+                  value:
+                    data:
+                      contract:
+                        id: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                        network: testnet
+                        wasmHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead"
+                        displayName: "orbit-vault-copycat"
+                        registry:
+                          name: "orbit-vault-copycat"
+                        isBuiltIn: false
+                      wasm:
+                        hash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead"
+                        sizeBytes: 40120
+                        sourceRepo: null
+                        homeDomain: null
+                        gitCommit: null
+                        build: null
+                        attestation: null
+                      verdict:
+                        level: NONE
+                        label: "Not verified"
+                        reason: "No build proof found for this code."
+                        checkedAt: "2026-12-20T12:00:00Z"
+                        staleness: fresh
+                      checks:
+                        - id: chk_10
+                          method: META_PARSE
+                          status: PASSED
+                          summary: "Read contract metadata."
+                          details:
+                            wasmHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead"
+                          startedAt: "2026-12-20T11:59:59Z"
+                          finishedAt: "2026-12-20T11:59:59Z"
+                        - id: chk_11
+                          method: SEP58_REBUILD
+                          status: NOT_APPLICABLE
+                          summary: "No source repository was declared in this contract's metadata."
+                          details: {}
+                          startedAt: null
+                          finishedAt: null
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /v1/contracts/{network}/{id}/verify:
+    post:
+      tags: [contracts]
+      operationId: verifyContract
+      summary: Queue verification checks for a contract
+      parameters:
+        - $ref: '#/components/parameters/Network'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Verification queued or current status returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, contract, verdict]
+                    properties:
+                      status:
+                        type: string
+                        enum: [queued, running, complete]
+                      contract:
+                        $ref: '#/components/schemas/ContractInfo'
+                      verdict:
+                        $ref: '#/components/schemas/Verdict'
+              example:
+                data:
+                  status: queued
+                  contract:
+                    id: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                    network: testnet
+                    wasmHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead"
+                    displayName: "orbit-vault-copycat"
+                    registry:
+                      name: "orbit-vault-copycat"
+                    isBuiltIn: false
+                  verdict:
+                    level: NONE
+                    label: "Not verified"
+                    reason: "No build proof found for this code."
+                    checkedAt: "2026-12-20T12:00:00Z"
+                    staleness: fresh
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limited.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /v1/activity:
+    get:
+      tags: [activity]
+      operationId: getActivity
+      summary: Recent checks and guard decisions
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Activity list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ActivityItem'
+              example:
+                data:
+                  items:
+                    - type: check
+                      at: "2026-12-20T12:00:00Z"
+                      network: testnet
+                      contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                      displayName: "orbit-vault"
+                      level: MATCHED
+                    - type: check
+                      at: "2026-12-20T11:52:00Z"
+                      network: testnet
+                      contractId: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                      displayName: "orbit-vault-copycat"
+                      level: NONE
+                    - type: guard
+                      at: "2026-12-20T11:45:00Z"
+                      network: testnet
+                      decision: WARN
+                      contractCount: 2
+                      txHash: null
+                    - type: guard
+                      at: "2026-12-20T11:40:00Z"
+                      network: testnet
+                      decision: OK
+                      contractCount: 2
+                      txHash: "7f9c2a1b3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789ab"
+
+  /v1/guard/inspect:
+    post:
+      tags: [guard]
+      operationId: inspectGuard
+      summary: Inspect an unsigned transaction before signing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardInspectRequest'
+            examples:
+              copycat:
+                value:
+                  unsignedTxXdr: "AAAAAgAAAABexampleunsignedxdr"
+                  network: testnet
+                  sourceAccount: "GDRCEXAMPLEACCOUNT0000000000000000000000000000000000000"
+                  demoLabel: copycat
+              real:
+                value:
+                  unsignedTxXdr: "AAAAAgAAAABexampleunsignedxdrreal"
+                  network: testnet
+                  sourceAccount: "GDRCEXAMPLEACCOUNT0000000000000000000000000000000000000"
+                  demoLabel: real
+      responses:
+        '200':
+          description: Guard decision.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GuardResult'
+              examples:
+                warn:
+                  value:
+                    data:
+                      inspectionId: "insp_warn_01"
+                      network: testnet
+                      decision: WARN
+                      summary: "1 contract(s) in this transaction have no build proof."
+                      contracts:
+                        - contractId: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                          wasmHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead"
+                          level: NONE
+                          label: "Not verified"
+                          reason: "No build proof found for this code."
+                          isBuiltIn: false
+                        - contractId: "CB64D3G7SM2RTH6JSGG34DDTFTQ5CFDKVDZJZSODMCX4NJ2HV2KN7OHT"
+                          wasmHash: null
+                          level: BUILT_IN
+                          label: "Built into Stellar"
+                          reason: "This is Stellar's built-in token contract. It has no custom code."
+                          isBuiltIn: true
+                      blockedBy: []
+                      checkedAt: "2026-12-20T12:00:00Z"
+                      unsignedTxXdrHash: "f00dbabe12345678f00dbabe12345678f00dbabe12345678f00dbabe1234"
+                ok:
+                  value:
+                    data:
+                      inspectionId: "insp_ok_01"
+                      network: testnet
+                      decision: OK
+                      summary: "Every contract this transaction touches is verified."
+                      contracts:
+                        - contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                          wasmHash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+                          level: MATCHED
+                          label: "Verified: rebuilt and matched"
+                          reason: "We rebuilt this from github:proofmark/orbit-vault at 9f2c1ab and got identical code."
+                          isBuiltIn: false
+                        - contractId: "CB64D3G7SM2RTH6JSGG34DDTFTQ5CFDKVDZJZSODMCX4NJ2HV2KN7OHT"
+                          wasmHash: null
+                          level: BUILT_IN
+                          label: "Built into Stellar"
+                          reason: "This is Stellar's built-in token contract. It has no custom code."
+                          isBuiltIn: true
+                      blockedBy: []
+                      checkedAt: "2026-12-20T12:00:00Z"
+                      unsignedTxXdrHash: "abcdbabe12345678f00dbabe12345678f00dbabe12345678f00dbabe9999"
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_TX
+                  message: "We couldn't read this transaction."
+        '422':
+          description: Unprocessable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: RPC down.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: RPC_DOWN
+                  message: "Stellar testnet isn't answering right now. Try again in a minute."
+
+  /v1/guard/inspections/{id}/submitted:
+    post:
+      tags: [guard]
+      operationId: markGuardSubmitted
+      summary: Record that a guarded transaction was submitted
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [txHash]
+              properties:
+                txHash:
+                  type: string
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ok]
+                    properties:
+                      ok:
+                        type: boolean
+              example:
+                data:
+                  ok: true
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /v1/demo/fund:
+    post:
+      tags: [demo]
+      operationId: demoFund
+      summary: Create/fund a demo testnet account
+      responses:
+        '200':
+          description: Demo account ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [accountId, usdcBalance, xlmBalance]
+                    properties:
+                      accountId:
+                        type: string
+                      usdcBalance:
+                        type: string
+                      xlmBalance:
+                        type: string
+              example:
+                data:
+                  accountId: "GDRCEXAMPLEACCOUNT0000000000000000000000000000000000000"
+                  usdcBalance: "100.00"
+                  xlmBalance: "9999.99"
+        '503':
+          description: Funding unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /v1/demo/config:
+    get:
+      tags: [demo]
+      operationId: getDemoConfig
+      summary: Demo contract IDs and labels
+      responses:
+        '200':
+          description: Demo config.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [network, contracts]
+                    properties:
+                      network:
+                        $ref: '#/components/schemas/Network'
+                      contracts:
+                        type: object
+                        additionalProperties: true
+              example:
+                data:
+                  network: testnet
+                  contracts:
+                    real:
+                      contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+                      name: "orbit-vault"
+                      label: "Orbit Vault"
+                    copycat:
+                      contractId: "CCOPYCAT00000000000000000000000000000000000000000000000000000"
+                      name: "orbit-vault-copycat"
+                      label: "Orbit Vault (copycat, for the demo)"
+                    usdc:
+                      contractId: "CB64D3G7SM2RTH6JSGG34DDTFTQ5CFDKVDZJZSODMCX4NJ2HV2KN7OHT"
+                      name: "demo-usdc"
+                      label: "Demo USDC"
+
+  /v1/internal/rebuild-callback:
+    post:
+      tags: [internal]
+      operationId: rebuildCallback
+      summary: Internal callback from rebuild worker (not public)
+      x-internal: true
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ok]
+                    properties:
+                      ok:
+                        type: boolean
+              example:
+                data:
+                  ok: true
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'

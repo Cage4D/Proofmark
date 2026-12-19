@@ -1,0 +1,144 @@
+import { z } from "zod";
+
+export const Network = z.enum(["testnet", "mainnet"]);
+export const Level = z.enum(["MATCHED", "ATTESTED", "BUILT_IN", "NONE", "MISMATCH"]);
+export const CheckMethod = z.enum(["META_PARSE", "SEP55_ATTESTATION", "SEP58_REBUILD", "STELLAR_EXPERT"]);
+export const CheckStatus = z.enum(["QUEUED", "RUNNING", "PASSED", "FAILED", "NOT_APPLICABLE", "ERROR"]);
+export const Decision = z.enum(["OK", "WARN", "BLOCK"]);
+
+export const ApiError = z.object({
+  error: z.object({
+    code: z.enum(["BAD_REQUEST", "NOT_FOUND", "RPC_DOWN", "RATE_LIMITED", "REBUILD_FAILED", "INTERNAL", "UNAUTHORIZED", "CONFLICT", "INVALID_TX"]),
+    message: z.string(),
+    details: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+export const Verdict = z.object({
+  level: Level,
+  label: z.string(),
+  reason: z.string(),
+  checkedAt: z.string(),
+  staleness: z.enum(["fresh", "stale"]),
+});
+
+export const Check = z.object({
+  id: z.string(),
+  method: CheckMethod,
+  status: CheckStatus,
+  summary: z.string(),
+  details: z.record(z.string(), z.unknown()),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+});
+
+export const WasmInfo = z.object({
+  hash: z.string(),
+  sizeBytes: z.number().nullable(),
+  sourceRepo: z.string().nullable(),
+  homeDomain: z.string().nullable(),
+  gitCommit: z.string().nullable(),
+  build: z.record(z.string(), z.unknown()).nullable(),
+  attestation: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const ContractInfo = z.object({
+  id: z.string(),
+  network: Network,
+  wasmHash: z.string().nullable(),
+  displayName: z.string().nullable(),
+  registry: z.record(z.string(), z.unknown()).nullable(),
+  isBuiltIn: z.boolean(),
+});
+
+export const ContractDetail = z.object({
+  contract: ContractInfo,
+  wasm: WasmInfo.nullable(),
+  verdict: Verdict,
+  checks: z.array(Check),
+});
+
+export const LookupResult = z.object({
+  kind: z.enum(["contract", "wasm", "many", "not_found", "invalid"]),
+  network: Network.optional(),
+  contractId: z.string().optional(),
+  wasmHash: z.string().optional(),
+  matches: z.array(z.record(z.string(), z.unknown())).optional(),
+});
+
+export const GuardContract = z.object({
+  contractId: z.string(),
+  wasmHash: z.string().nullable(),
+  level: Level,
+  label: z.string(),
+  reason: z.string(),
+  isBuiltIn: z.boolean(),
+});
+
+export const GuardResult = z.object({
+  inspectionId: z.string(),
+  network: Network,
+  decision: Decision,
+  summary: z.string(),
+  contracts: z.array(GuardContract),
+  blockedBy: z.array(z.string()),
+  checkedAt: z.string(),
+  unsignedTxXdrHash: z.string(),
+});
+
+export const ActivityItem = z.object({
+  type: z.enum(["check", "guard"]),
+  at: z.string(),
+  network: Network.optional(),
+  contractId: z.string().optional(),
+  displayName: z.string().nullable().optional(),
+  level: Level.optional(),
+  decision: Decision.optional(),
+  contractCount: z.number().optional(),
+  txHash: z.string().nullable().optional(),
+});
+
+export const Health = z.object({
+  ok: z.boolean(),
+  network: Network,
+  time: z.string(),
+});
+
+export const DemoConfig = z.object({
+  network: Network,
+  contracts: z.record(z.string(), z.unknown()),
+});
+
+// Response wrappers
+export const HealthResponse = z.object({ data: Health });
+export const LookupResponse = z.object({ data: LookupResult });
+export const ContractResponse = z.object({ data: ContractDetail });
+export const VerifyResponse = z.object({
+  data: z.object({
+    status: z.enum(["queued", "running", "complete"]),
+    contract: ContractInfo,
+    verdict: Verdict,
+  }),
+});
+export const ActivityResponse = z.object({ data: z.object({ items: z.array(ActivityItem) }) });
+export const GuardInspectResponse = z.object({ data: GuardResult });
+export const GuardSubmittedResponse = z.object({ data: z.object({ ok: z.boolean() }) });
+export const DemoFundResponse = z.object({ data: z.object({ accountId: z.string(), usdcBalance: z.string(), xlmBalance: z.string() }) });
+export const DemoConfigResponse = z.object({ data: DemoConfig });
+
+export type Network = z.infer<typeof Network>;
+export type Level = z.infer<typeof Level>;
+export type CheckMethod = z.infer<typeof CheckMethod>;
+export type CheckStatus = z.infer<typeof CheckStatus>;
+export type Decision = z.infer<typeof Decision>;
+export type Verdict = z.infer<typeof Verdict>;
+export type Check = z.infer<typeof Check>;
+export type WasmInfo = z.infer<typeof WasmInfo>;
+export type ContractInfo = z.infer<typeof ContractInfo>;
+export type ContractDetail = z.infer<typeof ContractDetail>;
+export type LookupResult = z.infer<typeof LookupResult>;
+export type GuardContract = z.infer<typeof GuardContract>;
+export type GuardResult = z.infer<typeof GuardResult>;
+export type ActivityItem = z.infer<typeof ActivityItem>;
+export type Health = z.infer<typeof Health>;
+export type DemoConfig = z.infer<typeof DemoConfig>;
