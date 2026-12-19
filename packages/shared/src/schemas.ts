@@ -40,6 +40,7 @@ export const WasmInfo = z.object({
   gitCommit: z.string().nullable(),
   build: z.record(z.string(), z.unknown()).nullable(),
   attestation: z.record(z.string(), z.unknown()).nullable(),
+  onchainTxHash: z.string().nullable().optional(),
 });
 
 export const ContractInfo = z.object({
@@ -56,6 +57,7 @@ export const ContractDetail = z.object({
   wasm: WasmInfo.nullable(),
   verdict: Verdict,
   checks: z.array(Check),
+  sharedWith: z.array(ContractInfo).optional(),
 });
 
 export const LookupResult = z.object({

@@ -280,6 +280,7 @@ export interface components {
             attestation: {
                 [key: string]: unknown;
             } | null;
+            onchainTxHash?: string | null;
         };
         /**
          * @example {
@@ -308,6 +309,7 @@ export interface components {
             wasm: components["schemas"]["WasmInfo"] | null;
             verdict: components["schemas"]["Verdict"];
             checks: components["schemas"]["Check"][];
+            sharedWith?: components["schemas"]["ContractInfo"][];
         };
         LookupResult: {
             /** @enum {string} */
