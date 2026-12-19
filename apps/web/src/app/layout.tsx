@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { DM_Sans, DM_Mono } from "next/font/google";
 import "./globals.css";
+import { Providers } from "@/components/Providers";
+import { LenisProvider } from "@/components/LenisProvider";
+import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
+import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -25,7 +30,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <Providers>
+          <LenisProvider>
+            <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+              <Nav />
+              <KeyboardShortcuts />
+              <div style={{ flex: 1 }}>{children}</div>
+              <Footer />
+            </div>
+          </LenisProvider>
+        </Providers>
+      </body>
     </html>
   );
 }

@@ -1,22 +1,37 @@
 "use client";
 
 import { MagnifyingGlass } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
 
 type Example = { label: string; q: string };
 
 export function SearchBox({
+  id,
   defaultValue = "",
   placeholder = "Registry name, contract ID or code fingerprint",
   examples,
   error,
   onSubmit,
 }: {
+  id?: string;
   defaultValue?: string;
   placeholder?: string;
   examples?: Example[];
   error?: string;
   onSubmit?: (q: string) => void;
 }) {
+  const router = useRouter();
+
+  function submit(q: string) {
+    const value = q.trim();
+    if (onSubmit) {
+      onSubmit(value);
+      return;
+    }
+    if (!value) return;
+    router.push(`/search?q=${encodeURIComponent(value)}`);
+  }
+
   return (
     <div style={{ display: "grid", gap: "var(--space-3)" }}>
       <form
@@ -25,7 +40,7 @@ export function SearchBox({
         onSubmit={(e) => {
           e.preventDefault();
           const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
-          onSubmit?.(q);
+          submit(q);
         }}
         style={{ display: "flex", gap: "var(--space-2)", alignItems: "stretch" }}
       >
@@ -34,6 +49,7 @@ export function SearchBox({
             <MagnifyingGlass size={18} aria-hidden="true" />
           </span>
           <input
+            id={id}
             name="q"
             defaultValue={defaultValue}
             placeholder={placeholder}
@@ -63,7 +79,7 @@ export function SearchBox({
             <button
               key={ex.q}
               type="button"
-              onClick={() => onSubmit?.(ex.q)}
+              onClick={() => submit(ex.q)}
               style={{
                 padding: "6px 12px",
                 borderRadius: "var(--radius-pill)",
