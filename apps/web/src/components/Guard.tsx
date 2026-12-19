@@ -87,7 +87,7 @@ export function GuardPanel({
       role="dialog"
       aria-label="Before you sign"
       aria-modal="true"
-      className="card"
+      className="card guard-sheet"
       style={{ width: "min(640px, 100%)", background: "var(--color-surface)", border: "1px solid var(--color-border-strong)", padding: 0, overflow: "hidden" }}
     >
       <div style={{ padding: "var(--space-6)", display: "grid", gap: "var(--space-5)" }}>

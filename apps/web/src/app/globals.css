@@ -133,3 +133,27 @@ input {
 
 .mono { font-family: var(--font-mono-stack); font-variant-numeric: tabular-nums; }
 .muted { color: var(--color-text-muted); }
+
+.guard-overlay {
+  position: fixed;
+  inset: 0;
+  background: oklch(0.1 0.01 255 / 0.72);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 30;
+}
+@media (max-width: 640px) {
+  .guard-overlay {
+    place-items: end center;
+    padding: 0;
+  }
+  .guard-overlay .guard-sheet {
+    width: 100%;
+    max-width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    max-height: 92vh;
+    overflow: auto;
+  }
+}

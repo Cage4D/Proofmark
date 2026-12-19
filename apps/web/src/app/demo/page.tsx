@@ -63,6 +63,7 @@ export default function DemoPage() {
   const [pendingKind, setPendingKind] = useState<VaultKind | null>(null);
   const [pendingSignedXdr, setPendingSignedXdr] = useState<string | null>(null);
   const [busyKind, setBusyKind] = useState<VaultKind | null>(null);
+  const [lastFocus, setLastFocus] = useState<HTMLElement | null>(null);
 
   const config = useQuery({ queryKey: ["demo-config"], queryFn: () => api.getDemoConfig(), staleTime: 60_000 });
 
@@ -201,6 +202,7 @@ export default function DemoPage() {
 
   async function onDeposit(kind: VaultKind) {
     if (store.status !== "ready" || busyKind) return;
+    setLastFocus(document.activeElement as HTMLElement | null);
     setBusyKind(kind);
     setPendingKind(kind);
     setWarnChecked(false);
@@ -262,6 +264,7 @@ export default function DemoPage() {
     setPendingKind(null);
     setPendingSignedXdr(null);
     setWarnChecked(false);
+    lastFocus?.focus?.();
   }
 
   const guardContracts: GuardContract[] = (guardResult?.contracts ?? []).map((c) => ({
@@ -333,7 +336,7 @@ export default function DemoPage() {
       </div>
 
       {guardOpen && (
-        <div style={{ position: "fixed", inset: 0, background: "oklch(0.1 0.01 255 / 0.72)", display: "grid", placeItems: "center", padding: 20, zIndex: 30 }} onMouseDown={(e) => { if (e.target === e.currentTarget) closeGuard(); }}>
+        <div className="guard-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeGuard(); }}>
           <GuardPanel
             state={guardState}
             decision={guardResult?.decision}

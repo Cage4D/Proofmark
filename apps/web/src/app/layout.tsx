@@ -25,6 +25,18 @@ export const metadata: Metadata = {
   title: "Proofmark",
   description:
     "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+  openGraph: {
+    title: "Proofmark",
+    description:
+      "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Proofmark",
+    description:
+      "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
