@@ -22,7 +22,7 @@ dist/
 build/
 .turbo/
 coverage/
-.tsbuildinfo
+*.tsbuildinfo
 
 # os / editor
 .DS_Store

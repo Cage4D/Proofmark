@@ -1,0 +1,15 @@
+{
+  "name": "proofmark",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @proofmark/web dev",
+    "dev:web": "pnpm --filter @proofmark/web dev",
+    "build": "pnpm --filter @proofmark/web build",
+    "typecheck": "pnpm --filter @proofmark/web typecheck",
+    "lint": "pnpm --filter @proofmark/web lint"
+  }
+}
