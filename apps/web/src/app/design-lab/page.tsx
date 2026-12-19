@@ -121,10 +121,10 @@ export default function DesignLabPage() {
         <div style={{ display: "grid", gap: "var(--space-6)" }}>
           <div><Label>Success</Label>
             <ActivityList items={[
-              { type: "check", at: "2 min ago", name: "orbit-vault", level: "MATCHED", label: "Verified: rebuilt and matched" },
-              { type: "check", at: "8 min ago", name: "Orbit Vault (copycat)", level: "NONE", label: "Not verified" },
-              { type: "guard", at: "10 min ago", decision: "WARN", contractCount: 2, txHash: sampleTx },
-              { type: "guard", at: "12 min ago", decision: "OK", contractCount: 2, txHash: sampleTx },
+              { type: "check", at: new Date(Date.now()-2*60000).toISOString(), network: "testnet", contractId: sampleContract, displayName: "orbit-vault", level: "MATCHED" },
+              { type: "check", at: new Date(Date.now()-8*60000).toISOString(), network: "testnet", contractId: "CCOPYCAT00000000000000000000000000000000000000000000000000000", displayName: "orbit-vault-copycat", level: "NONE" },
+              { type: "guard", at: new Date(Date.now()-10*60000).toISOString(), network: "testnet", decision: "WARN", contractCount: 2, txHash: null },
+              { type: "guard", at: new Date(Date.now()-12*60000).toISOString(), network: "testnet", decision: "OK", contractCount: 2, txHash: sampleTx },
             ]} />
           </div>
           <div><Label>Loading</Label><ActivityList loading /></div>

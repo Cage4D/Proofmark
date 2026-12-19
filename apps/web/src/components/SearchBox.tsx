@@ -2,8 +2,17 @@
 
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 type Example = { label: string; q: string };
+
+function looksObviouslyInvalid(q: string) {
+  if (!q) return false;
+  if (/\s/.test(q)) return true;
+  if (q.length < 2) return true;
+  if (!/^[a-zA-Z0-9._:-]+$/.test(q)) return true;
+  return false;
+}
 
 export function SearchBox({
   id,
@@ -21,16 +30,24 @@ export function SearchBox({
   onSubmit?: (q: string) => void;
 }) {
   const router = useRouter();
+  const [localError, setLocalError] = useState<string | null>(null);
 
   function submit(q: string) {
     const value = q.trim();
+    if (!value) return;
+    if (looksObviouslyInvalid(value)) {
+      setLocalError("That doesn't look like a Registry name, contract ID or code fingerprint.");
+      return;
+    }
+    setLocalError(null);
     if (onSubmit) {
       onSubmit(value);
       return;
     }
-    if (!value) return;
     router.push(`/search?q=${encodeURIComponent(value)}`);
   }
+
+  const shownError = error ?? localError;
 
   return (
     <div style={{ display: "grid", gap: "var(--space-3)" }}>
@@ -39,7 +56,7 @@ export function SearchBox({
         aria-label="Search contracts"
         onSubmit={(e) => {
           e.preventDefault();
-          const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
+          const q = new FormData(e.currentTarget).get("q")?.toString() ?? "";
           submit(q);
         }}
         style={{ display: "flex", gap: "var(--space-2)", alignItems: "stretch" }}
@@ -54,12 +71,13 @@ export function SearchBox({
             defaultValue={defaultValue}
             placeholder={placeholder}
             aria-label="Search contracts"
+            onChange={() => { if (localError) setLocalError(null); }}
             style={{
               width: "100%",
               minHeight: 48,
               padding: "12px 14px 12px 42px",
               borderRadius: "var(--radius-md)",
-              border: `1px solid ${error ? "var(--color-danger)" : "var(--color-border-strong)"}`,
+              border: `1px solid ${shownError ? "var(--color-danger)" : "var(--color-border-strong)"}`,
               background: "var(--color-bg-subtle)",
               color: "var(--color-text)",
               fontSize: "var(--text-base)",
@@ -71,7 +89,7 @@ export function SearchBox({
           Search
         </button>
       </form>
-      {error && <p style={{ color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>{error}</p>}
+      {shownError && <p style={{ color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>{shownError}</p>}
       {examples && examples.length > 0 && (
         <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Try</span>
