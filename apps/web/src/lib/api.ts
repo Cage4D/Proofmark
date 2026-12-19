@@ -66,6 +66,6 @@ export const api = {
     request<{ data: GuardResult }>("/v1/guard/inspect", GuardInspectResponse, { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
   markGuardSubmitted: (id: string, txHash: string) =>
     request("/v1/guard/inspections/" + encodeURIComponent(id) + "/submitted", GuardSubmittedResponse, { method: "POST", body: JSON.stringify({ txHash }) }).then((r) => r.data),
-  demoFund: () => request("/v1/demo/fund", DemoFundResponse, { method: "POST" }).then((r) => r.data),
+  demoFund: (address: string) => request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ address }) }).then((r) => r.data),
   getDemoConfig: () => request<{ data: DemoConfig }>("/v1/demo/config", DemoConfigResponse).then((r) => r.data),
 };

@@ -53,12 +53,14 @@ export function VaultCard({
   vaultBalance,
   busy,
   disabled,
+  onDeposit,
 }: {
   title: string;
   note?: string;
   vaultBalance: string;
   busy?: boolean;
   disabled?: boolean;
+  onDeposit?: () => void;
 }) {
   return (
     <div className="card" style={{ padding: "var(--space-6)", display: "grid", gap: "var(--space-5)" }}>
@@ -70,7 +72,7 @@ export function VaultCard({
         <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Your balance in this vault</span>
         <span className="mono" style={{ fontSize: "var(--text-xl)", lineHeight: "var(--leading-tight)" }}>{vaultBalance}</span>
       </div>
-      <button type="button" className="btn btn-primary" disabled={disabled || busy} aria-label={`Deposit 10 USDC into ${title}`}>
+      <button type="button" className="btn btn-primary" disabled={disabled || busy} aria-label={`Deposit 10 USDC into ${title}`} onClick={onDeposit}>
         {busy ? "Sending…" : "Deposit 10 USDC"}
       </button>
     </div>
