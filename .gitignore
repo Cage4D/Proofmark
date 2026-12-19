@@ -1,0 +1,36 @@
+# local-only
+HACKATHON.md
+.phases/
+
+# dependencies
+node_modules/
+.pnpm-store/
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+*.pem
+
+# builds / caches
+.next/
+out/
+dist/
+build/
+.turbo/
+coverage/
+.tsbuildinfo
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.idea/
+.vscode/
+
+# prisma
+apps/api/prisma/dev.db
