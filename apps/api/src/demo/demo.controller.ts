@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { DemoService } from "./demo.service";
 
-const FundBody = z.object({ accountId: z.string().min(1) });
+const FundBody = z.object({ address: z.string().min(1) });
 
 @Controller("v1/demo")
 export class DemoController {
@@ -17,7 +17,7 @@ export class DemoController {
 
   @Post("fund")
   async fund(@Body(new ZodValidationPipe(FundBody)) body: z.infer<typeof FundBody>) {
-    const data = await this.demo.fund(body.accountId);
+    const data = await this.demo.fund(body.address);
     return DemoFundResponse.parse({ data });
   }
 }

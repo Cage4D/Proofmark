@@ -11,7 +11,7 @@ export class DemoService {
       contracts: {
         real: { contractId: env().DEMO_VAULT_ID ?? "", name: "orbit-vault", label: "Orbit Vault" },
         copycat: { contractId: env().DEMO_COPYCAT_ID ?? "", name: "orbit-vault-copycat", label: "Orbit Vault (copycat, for the demo)" },
-        token: { contractId: env().DEMO_TOKEN_ID ?? "" },
+        usdc: { contractId: env().DEMO_TOKEN_ID ?? "", name: "demo-usdc", label: "Demo USDC" },
       },
       rpcUrl: env().STELLAR_RPC_URL,
       horizonUrl: env().HORIZON_URL,
