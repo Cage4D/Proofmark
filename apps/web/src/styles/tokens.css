@@ -112,10 +112,8 @@
   --radius-xl: 20px;
   --radius-pill: 999px;
 
-  /* Borders / elevation (subtle, no heavy shadows) */
+  /* Borders (no shadows) */
   --border-width: 1px;
-  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.18);
-  --shadow-md: 0 8px 24px oklch(0 0 0 / 0.22);
 
   /* Motion */
   --duration-fast: 150ms;

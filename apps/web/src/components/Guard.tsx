@@ -123,7 +123,7 @@ export function GuardPanel({
         {state === "ready" && decision === "WARN" && (
           <label style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start", fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
             <input type="checkbox" checked={!!checkboxChecked} onChange={onToggleWarn} style={{ marginTop: 3, accentColor: "var(--color-accent)" }} />
-            <span>I understand {(contracts ?? []).filter((c) => c.level === "NONE").length} contract(s) here have no build proof.</span>
+            <span>I understand {(contracts ?? []).filter((c) => c.level === "NONE").length} contract{(contracts ?? []).filter((c) => c.level === "NONE").length === 1 ? "" : "s"} in this transaction { (contracts ?? []).filter((c) => c.level === "NONE").length === 1 ? "has" : "have"} no build proof.</span>
           </label>
         )}
 

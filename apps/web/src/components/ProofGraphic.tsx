@@ -1,13 +1,6 @@
 export function ProofGraphic() {
   return (
     <svg viewBox="0 0 530 420" role="img" aria-label="Illustration of a contract being checked and verified" style={{ width: "100%", height: "auto", display: "block" }}>
-      <defs>
-        <linearGradient id="lineFade" x1="0" x2="1">
-          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0" />
-          <stop offset="50%" stopColor="var(--color-accent)" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
 
       <g data-graphic="card">
         <rect x="44" y="38" width="280" height="344" rx="20" fill="var(--color-surface)" stroke="var(--color-border-strong)" />
@@ -41,9 +34,9 @@ export function ProofGraphic() {
       </g>
 
       <g data-graphic="lines">
-        <path d="M324 170 C360 170, 360 170, 392 170" stroke="url(#lineFade)" strokeWidth="1.5" fill="none" />
-        <path d="M324 241 C370 241, 390 210, 420 200" stroke="url(#lineFade)" strokeWidth="1.5" fill="none" />
-        <path d="M324 309 C370 309, 390 270, 420 240" stroke="url(#lineFade)" strokeWidth="1.5" fill="none" />
+        <path d="M324 170 C360 170, 360 170, 392 170" stroke="var(--color-accent)" strokeOpacity="0.28" strokeWidth="1.5" fill="none" />
+        <path d="M324 241 C370 241, 390 210, 420 200" stroke="var(--color-accent)" strokeOpacity="0.28" strokeWidth="1.5" fill="none" />
+        <path d="M324 309 C370 309, 390 270, 420 240" stroke="var(--color-accent)" strokeOpacity="0.28" strokeWidth="1.5" fill="none" />
       </g>
 
       <g data-graphic="verdict">

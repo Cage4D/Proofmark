@@ -37,8 +37,8 @@ export function ActivityList({
   onRetry?: () => void;
 }) {
   if (loading) return <div className="card" style={{ padding: "var(--space-6)" }}><Skeleton lines={5} /></div>;
-  if (error) return <ErrorState title="Recent checks didn't load." body="Something went wrong while loading recent activity." onRetry={onRetry} />;
-  if (!items || items.length === 0) return <EmptyState title="No checks yet" body="No checks yet. Try one of the examples above." />;
+  if (error) return <ErrorState title="Recent checks didn't load." body="Recent activity could not be loaded." onRetry={onRetry} />;
+  if (!items || items.length === 0) return <EmptyState title="No checks yet" body="No checks yet. Try an example above." />;
 
   return (
     <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "1px", background: "var(--color-border)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-lg)", overflow: "hidden" }}>

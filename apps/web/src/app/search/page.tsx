@@ -113,7 +113,7 @@ function SearchInner() {
           <div className="card" style={{ padding: "var(--space-6)", display: "grid", gap: "var(--space-3)" }}>
             <p style={{ margin: 0, fontWeight: "var(--weight-medium)" }}>Code fingerprint found</p>
             <p style={{ margin: 0, color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-              This is a WASM hash. The code fingerprint page comes in a later phase.
+              This is a code fingerprint (WASM hash). A details page for code fingerprints isn&apos;t available yet.
             </p>
             {lookup.data.wasmHash && <p className="mono" style={{ margin: 0, fontSize: "var(--text-sm)", overflowWrap: "anywhere" }}>{lookup.data.wasmHash}</p>}
             {Array.isArray(lookup.data.matches) && lookup.data.matches.length > 0 && (

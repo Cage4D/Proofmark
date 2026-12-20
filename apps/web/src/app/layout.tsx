@@ -24,18 +24,18 @@ const dmMono = DM_Mono({
 export const metadata: Metadata = {
   title: "Proofmark",
   description:
-    "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+    "See whether a Stellar contract's code matches its published source before you sign.",
   openGraph: {
     title: "Proofmark",
     description:
-      "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+      "See whether a Stellar contract's code matches its published source before you sign.",
     type: "website",
   },
   twitter: {
     card: "summary",
     title: "Proofmark",
     description:
-      "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.",
+      "See whether a Stellar contract's code matches its published source before you sign.",
   },
 };
 

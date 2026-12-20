@@ -112,14 +112,14 @@ export default function Home() {
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "var(--space-9)", alignItems: "center", paddingTop: "var(--space-6)", paddingBottom: "var(--space-9)" }}>
         <div style={{ maxWidth: 700, display: "grid", gap: "var(--space-6)" }}>
-          <p data-reveal="hero" style={{ color: "var(--color-accent)", fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>
+          <p data-reveal="hero" style={{ color: "var(--color-accent)", fontSize: "var(--text-sm)", fontWeight: "var(--weight-regular)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>
             Proofmark · Stellar testnet
           </p>
-          <h1 data-reveal="hero" style={{ fontSize: "clamp(2.2rem, 5vw, 3.5rem)", lineHeight: 1.06, letterSpacing: "-0.03em", fontWeight: "var(--weight-medium)", margin: 0, maxWidth: 760 }}>
+          <h1 data-reveal="hero" style={{ fontSize: "clamp(2.2rem, 5vw, 3.5rem)", lineHeight: 1.06, letterSpacing: "-0.03em", fontWeight: "var(--weight-regular)", margin: 0, maxWidth: 760 }}>
             Know what you&apos;re signing.
           </h1>
           <p data-reveal="hero" style={{ color: "var(--color-text-muted)", fontSize: "var(--text-md)", maxWidth: "40rem", margin: 0, lineHeight: "var(--leading-normal)" }}>
-            Anyone about to use a Stellar app can see, before signing, whether the contract&apos;s code matches its published source.
+            See whether a Stellar contract&apos;s code matches its published source before you sign.
           </p>
           <div data-reveal="hero">
             <SearchBox id="site-search" examples={examples} />
@@ -132,7 +132,7 @@ export default function Home() {
             {[
               ["Real checks", "Rebuild + GitHub record"],
               ["Before you sign", "Guard inspects the transaction"],
-              ["On testnet", "Real contracts, real verdicts"],
+              ["On testnet", "Real contracts, real checks"],
             ].map(([k, v]) => (
               <div key={k} style={{ display: "grid", gap: 2 }}>
                 <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text)" }}>{k}</span>
@@ -147,7 +147,7 @@ export default function Home() {
           <div className="card" style={{ padding: "var(--space-4)", display: "grid", gap: "var(--space-3)", borderColor: "var(--color-border-strong)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
               <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "var(--tracking-wide)" }}>Guard preview</span>
-              <span style={{ color: "var(--color-warning)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-medium)" }}>Warning</span>
+              <span style={{ color: "var(--color-warning)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-regular)" }}>Warning</span>
             </div>
             <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>1 contract(s) in this transaction have no build proof.</p>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", paddingTop: "var(--space-2)", borderTop: "1px solid var(--color-border)" }}>
@@ -161,7 +161,7 @@ export default function Home() {
       <section data-reveal="section" style={{ marginTop: "var(--space-6)", display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-4)", alignItems: "baseline", flexWrap: "wrap" }}>
           <h2 style={{ fontSize: "var(--text-lg)", margin: 0 }}>Recent checks</h2>
-          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Live from the verification API</span>
+          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Latest results</span>
         </div>
         <ActivityList
           loading={activity.isLoading}
@@ -173,7 +173,7 @@ export default function Home() {
 
       <section data-reveal="section" style={{ marginTop: "var(--space-10)", display: "grid", gap: "var(--space-5)", maxWidth: 980 }}>
         <div style={{ display: "grid", gap: "6px" }}>
-          <p style={{ color: "var(--color-accent)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>How it works</p>
+          <p style={{ color: "var(--color-accent)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-regular)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>How it works</p>
           <h2 style={{ fontSize: "var(--text-xl)", margin: 0, letterSpacing: "var(--tracking-tight)" }}>Proof before a signature.</h2>
         </div>
         <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
