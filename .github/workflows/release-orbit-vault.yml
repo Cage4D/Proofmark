@@ -45,6 +45,7 @@ jobs:
           echo "$SOURCE_SHA256  $RUNNER_TEMP/source.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/src"
           tar -xzf "$RUNNER_TEMP/source.tar.gz" -C "$RUNNER_TEMP/src"
+          chmod -R a+rwX "$RUNNER_TEMP/src"
           ls -la "$RUNNER_TEMP/src/orbit-vault"
 
       - name: Build orbit-vault with SEP-58 metadata in the pinned image

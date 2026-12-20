@@ -279,6 +279,13 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
       log.line("top-level archive entry is not a directory.");
       return finish("ERROR", { reason: "source_archive_layout" });
     }
+    // The image's build user may differ from the host user that extracted the
+    // archive; cargo needs to write target/ inside the mounted source.
+    const chmod = run("chmod", ["-R", "a+rwX", srcDir], STEP_TIMEOUT_MS);
+    if (!chmod.ok) {
+      log.line(`chmod failed: ${chmod.stderr.slice(0, 200)}`);
+      return finish("ERROR", { reason: "source_extract_failed" });
+    }
 
     // 6. Resolve the image's rust toolchain so rustup cannot switch mid-build.
     const toolchainRes = run("docker", ["run", "--rm", "--entrypoint", "rustup", image, "default"], STEP_TIMEOUT_MS);
