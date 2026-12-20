@@ -24,6 +24,9 @@ canvas, svg { display: block; }
 .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
 /* Additions to the parts: states the bundle leaves to the app */
+/* Room between the highlighted lines, so one line's highlight never touches the next. */
+.pm-mark { line-height: 1.56; }
+@media (max-width: 900px) { .pm-mark { line-height: 1.68; } }
 .pm-btn:disabled { opacity: .45; cursor: not-allowed; }
 .pm-btn:disabled:active { transform: none; }
 .pm-btn--s { position: relative; }
@@ -112,9 +115,6 @@ a.pm-li__tx:hover { color: var(--text); }
 .guard-modal .pm-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 2 * var(--space-10)); }
 .guard-modal .dialog-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
-.preview-lede { display: grid; }
-.preview-lede > p { grid-area: 1 / 1; }
-.preview-lede[data-done="true"] > p:first-child, .preview-lede[data-done="false"] > p:last-child { visibility: hidden; }
 .guard-modal[open] { animation: guard-in var(--dur-dialog) var(--ease-out); }
 .guard-modal[open]::backdrop { animation: guard-fade var(--dur-ui) var(--ease-out); }
 @keyframes guard-in { from { opacity: 0; translate: 0 10px; } }

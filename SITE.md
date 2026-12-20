@@ -7,7 +7,7 @@ Read this before touching any page. `FRONTEND_SPEC.md` decides what each screen 
 - **Site type:** product site and working app for a dev tool (Stellar Hacks: Full Orbit entry).
 - **Visitor:** a person about to sign a Soroban transaction; wallet, app and explorer teams; hackathon judges.
 - **Goal:** within five seconds, know that Proofmark tells you whether a contract runs its published source before you sign, then click **Try the before-you-sign check** (golden path step 3) or an example chip (step 2).
-- **Motion level:** expressive. Two named moments (section 8); everything else is quiet.
+- **Motion level:** expressive. One named moment and the hovering seal (section 8); everything else is quiet.
 - **Theme:** light theme (see 2).
 
 ## 2. Theme: light, "The gap before the touch"
@@ -33,7 +33,7 @@ Measured 20 Dec 2026 at 1440 × 900 and 390 × 844.
 | Media | Product UI as art (staggered cards), dithered 3D globe and slab renders (m) | Staggered product cards; ASCII hands; dotted seal |
 | Rhythm | Black, black, black + art, light band, dark band, black close, rich footer (m) | Same order, see section 4 |
 | Buttons | White pill 44px, outline pill (m) | Same |
-| Motion | Pinned scroll sections, typing terminal, chart toggles (e) | Two moments only (section 8) |
+| Motion | Pinned scroll sections, typing terminal, chart toggles (e) | One moment and the seal (section 8) |
 
 What makes Neon feel premium, as decisions: (1) the product UI itself is the art; (2) one big dithered object per long section; (3) the headline is quiet (regular weight) but very large, and grey continuation text sets the pace.
 
@@ -48,7 +48,7 @@ Story: what it is → why it matters (most code can't prove itself) → the Guar
 | 0 | Announcement bar | What's new? | Text | full | 36px | #0A1C1E | — | "Proofmark is live on Stellar testnet." | none |
 | 1 | Hero | What is this, what do I do? | h1 72px | left, 1280 | 1.3 screens | black + grid lines | Staggered card strip (verdict, Guard, recent checks, badge, fingerprint) | "Know what you're signing." | card strip rises on load (choreograph) |
 | 2 | The gap | Why should I care? | ASCII hands + gap chip | full bleed art | 1.4 | black | ASCII hands | "Most Stellar contracts can't prove their code yet." | **Moment 1** + wave |
-| 3 | Same button | What does Proofmark do about it? | Two Guard panels | split 50/50, full width rules | 1.1 | black, no grid | Product UI | "Same button. Different code." | **Moment 2** |
+| 3 | Same button | What does Proofmark do about it? | Two Guard panels | split 50/50, full width rules | 1.1 | black, no grid | Product UI | "Same button. Different code." | none, results already shown |
 | 4 | Recent checks | Is it real? | List | 5/7 columns | 0.9 | black | Live data | "Checks on Stellar testnet, as they happen." | new rows slide in (live) |
 | 5 | How a verdict is made | Can I trust it? | Sticky nav + panels | 260px nav + content | 3+ | ice #E3F3F5 | Terminal, GitHub record, chain, Guard flow | "How a verdict is made." | nav follows scroll; terminal types once |
 | 6 | Who it's for | Is this for me? | Four cards | 4 equal columns (the one card grid) | 0.6 | #141618 | Pixel icons | "One verdict, wherever people sign." | none |
@@ -105,9 +105,9 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 
 **Moments for wow-web (permission to exceed the default motion budget here):**
 
-1. **The gap** (home section 2). Trigger: ScrollTrigger scrub over the section, start "top 70%", end "center center". The two ASCII hands start further apart (code hand −12% x, person's hand +12% x) with characters scrambled; as you scroll they drift toward each other and resolve into the hands, and stop short of touching. At the end, the gap chip fades in reading "Checking…" (cyan, pulsing dot) and flips once to **Not verified: no build proof** (amber). Canvas 2D, redraw only when progress changes; no WebGL needed. Must end exactly on the approved still frame.
-   **Then the wave** (from Immunefi's click echo, Cage's idea, approved 20 Dec): when the chip settles, an ice-white wave (#E7F7F9, its own colour, not either hand's) flows through both hands from the fingertips back to the wrists in 1.1s, with a smaller second crest behind it. It stays inside the hands: characters it crosses thicken and turn ice white while the rest of both hands dims to 62%, then everything settles back to the still frame. Clicking the gap chip replays the wave and reruns the chip (Checking… → its verdict). The chip is a real button: "Run the check again". Reduced motion: no wave; clicking just reruns the chip text. Approved demo: the "Proofmark hands wave" artifact; code in `docs/design-system/components/GapSection/preview.html`.
-2. **The Guard catches the copycat** (home section 3). Trigger: section enters viewport once. In the copycat dialog, each contract row goes "Checking…" → its verdict, one after another (about 250ms apart); the amber alert slides in last and **Don't sign** becomes the highlighted button. Then the real vault dialog does the same, ending on **Continue to sign**. Built with a GSAP timeline; plays once, no scrub.
+1. **The gap** (home section 2). Trigger: ScrollTrigger scrub over the hands themselves, start "top bottom", end "center 65%", so they meet while both are still fully on screen. The two ASCII hands start further apart (code hand −12% x, person's hand +12% x) with characters scrambled; as you scroll they drift toward each other and resolve into the hands, and stop short of touching. At the end, the gap chip fades in reading "Checking…" (cyan, pulsing dot) and flips once to **Not verified: no build proof** (amber). Canvas 2D, redraw only when progress changes; no WebGL needed. Must end exactly on the approved still frame.
+   **Then the wave** (from Immunefi's click echo, Cage's idea, approved 20 Dec): the instant the hands meet, while the chip still reads "Checking…", an ice-white wave (#E7F7F9, its own colour, not either hand's) flows through both hands from the fingertips back to the wrists in 1.1s, with a smaller second crest behind it. It stays inside the hands: characters it crosses thicken and turn ice white while the rest of both hands dims to 62%, then everything settles back to the still frame. Clicking the gap chip replays the wave and reruns the chip (Checking… → its verdict). The chip is a real button: "Run the check again". Reduced motion: no wave; clicking just reruns the chip text. Approved demo: the "Proofmark hands wave" artifact; code in `docs/design-system/components/GapSection/preview.html`.
+2. **The Guard catches the copycat** (home section 3): no motion. Both dialogs show their finished result, with the amber alert on the copycat, as soon as they scroll into view. They never show "Checking…" (Cage, 20 Dec).
 
 **The closing seal** (home section 8, Cage's idea, 20 Dec): it hovers for as long as it is on screen. It floats above a dotted shadow that tightens as it rises, turns slowly, its ring orbits, and it leans toward the cursor. Same dots as the still seal, Canvas 2D on GSAP's ticker, paused off screen, still frame under reduced motion. It is the only endless motion on the site.
 
@@ -136,6 +136,10 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 - 20 Dec: blue didn't fit the theme; wave is **ice white (#E7F7F9)**, with the hands dimming to 62% while it passes so it reads on the grey hand.
 - 20 Dec: replace the contract-dot sphere with **ASCII art of the hands** from Cage's reference, at the sphere's low opacity. Added the verdict chip in the gap between the fingertips; the scroll-in of the hands is Moment 1.
 - 20 Dec: the closing seal should **hover continuously**, not sit still.
+- 20 Dec: the hands must meet, and the wave must start, **while both hands are fully on screen**. The first version finished so late that people had scrolled past.
+- 20 Dec: "Same button. Different code." shows its **results already loaded**, never "Checking…" on scroll. Moment 2 is dropped.
+- 20 Dec: nothing on the page may **trap scrolling**. Only a panel that really scrolls by itself (the Guard's list) gets `data-lenis-prevent`.
+- 20 Dec: the highlighted heading's lines must **not overlap**; leave a small gap between the highlight bars.
 
 ## 11. Skills, in order
 
@@ -145,7 +149,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 | Still build | emil-design-eng | Press, hover, focus states on buttons, chips, pills, dialog | Claude |
 | Still build | ask-sonner | Toasts on `/demo` ("Deposited 10 USDC", "Copied", "Not signed. Nothing left your account.") | Claude |
 | Still build | **/pick-ui-library** | The Guard modal, menus | Cage types it |
-| Motion | wow-web | Moments 1 and 2 (and the optional seal) | Claude |
+| Motion | wow-web | Moment 1 and the hovering seal | Claude |
 | Motion | choreograph | Hero card strip, section 5 terminal | Claude |
 | Check | break-ui | Long contract names, empty recent checks, huge counts | Claude |
 | Check | accessibility-review | Contrast of grey text and pills, keyboard on the Guard modal | Claude |
