@@ -331,7 +331,17 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
     log.line(`rebuild error: ${e instanceof Error ? e.message : String(e)}`);
     return finish("ERROR", { reason: "unexpected_error" });
   } finally {
-    if (workDir) rmSync(workDir, { recursive: true, force: true });
+    if (workDir) {
+      // The build runs as the image's user, which may own files the host user
+      // cannot unlink. Re-open permissions before cleaning up, and never let
+      // cleanup turn a finished verification into an error.
+      try {
+        run("chmod", ["-R", "a+rwX", workDir], STEP_TIMEOUT_MS);
+        rmSync(workDir, { recursive: true, force: true });
+      } catch {
+        // leave the temp directory behind rather than lose the result
+      }
+    }
   }
 }
 

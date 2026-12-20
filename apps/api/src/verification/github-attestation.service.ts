@@ -50,9 +50,12 @@ export class GithubAttestationService {
         if (subjectDigest !== wasmHash) {
           return { status: "FAILED", summary: "The GitHub build record does not match this code hash.", details: { sourceRepo, reason: "digest_mismatch", subjectDigest } };
         }
-        const depUri = statement?.predicate?.buildDefinition?.resolvedDependencies?.[0]?.uri ?? null;
+        const dep = statement?.predicate?.buildDefinition?.resolvedDependencies?.[0] ?? null;
+        const depUri = dep?.uri ?? null;
         const workflow = statement?.predicate?.runDetails?.builder?.id ?? statement?.predicate?.buildDefinition?.externalParameters?.workflow?.path ?? null;
-        const gitCommit = extractCommit(depUri);
+        // Provenance records the commit in `digest.gitCommit`; the URI often
+        // points at a ref (e.g. `@refs/heads/main`) rather than a SHA.
+        const gitCommit = extractCommit(depUri) ?? (typeof dep?.digest?.gitCommit === "string" ? dep.digest.gitCommit : null);
         if (depUri && !depUri.toLowerCase().includes(`${owner}/${repo}`.toLowerCase())) {
           return { status: "FAILED", summary: "The GitHub build record points to a different repository.", details: { sourceRepo, reason: "repo_mismatch", depUri } };
         }

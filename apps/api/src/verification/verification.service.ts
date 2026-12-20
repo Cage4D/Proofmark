@@ -255,7 +255,7 @@ export class VerificationService {
           "User-Agent": "proofmark",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ref: "main", inputs: { checkId, network, wasmHash, contractId: contractId ?? "" } }),
+        body: JSON.stringify({ ref: "main", inputs: { checkId, network, wasmHash } }),
       });
       if (!res.ok) {
         const text = await res.text();
