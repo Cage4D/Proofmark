@@ -121,8 +121,10 @@ export function GuardModal({ signing, onCancel, state, ...rest }: Omit<Parameter
 
   useEffect(() => {
     const el = dialog.current;
+    const trigger = document.activeElement as HTMLElement | null;
     el?.showModal();
-    return () => el?.close();
+    // React has already removed the dialog by now, so the browser won't hand focus back itself.
+    return () => { el?.close(); trigger?.focus(); };
   }, []);
   useEffect(() => safe.current?.focus(), [state.status]);
 

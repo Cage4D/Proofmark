@@ -1,69 +1,68 @@
 "use client";
 
+import { Keypair } from "@stellar/stellar-sdk";
 import { create } from "zustand";
+import type { DemoConfig } from "@proofmark/shared";
+import { SetupError, setUpAccount, type Balances, type SetupStep } from "./demo";
 
-export type DemoStatus = "idle" | "setting-up" | "ready" | "failed";
-export type DemoStep = "creating" | "friendbot" | "trustline" | "funding" | "done";
-
-export type ActionLog = { id: string; message: string; txHash?: string; at: string };
+export type LogEntry = { id: number; message: string; txHash?: string };
 
 type DemoState = {
-  status: DemoStatus;
-  step: DemoStep;
-  errorStep?: string;
-  publicKey?: string;
-  secretKey?: string;
-  usdcBalance: string;
-  xlmBalance: string;
-  vaultBalances: Record<string, string>;
-  log: ActionLog[];
-  set: (patch: Partial<DemoState>) => void;
-  addLog: (entry: Omit<ActionLog, "id" | "at">) => void;
-  reset: () => void;
+  status: "idle" | "setting-up" | "ready" | "failed";
+  step: SetupStep;
+  error?: string;
+  address?: string;
+  /** Throwaway testnet key. Lives in this tab only. */
+  secret?: string;
+  balances: Balances;
+  log: LogEntry[];
+  setUp: (config: DemoConfig) => Promise<void>;
+  reset: (config: DemoConfig) => Promise<void>;
+  addLog: (message: string, txHash?: string) => void;
 };
 
-const KEY = "proofmark.demo.keypair";
+const KEY = "proofmark.demo.secret";
+const EMPTY: Balances = { usdc: null, xlm: null };
 
-export function loadStoredKeypair(): { publicKey: string; secretKey: string } | null {
+/** Storage can be blocked (private windows); the key then lives in memory until the tab closes. */
+function storedKeypair(): Keypair {
   try {
-    const raw = sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw);
-    if (typeof v?.publicKey === "string" && typeof v?.secretKey === "string") return v;
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-export function storeKeypair(kp: { publicKey: string; secretKey: string }) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(kp));
-  } catch {
-    // ignore
-  }
-}
-
-export function clearStoredKeypair() {
-  try {
-    sessionStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
+    const secret = sessionStorage.getItem(KEY);
+    if (secret) return Keypair.fromSecret(secret);
+  } catch { /* fall through to a new key */ }
+  const keypair = Keypair.random();
+  try { sessionStorage.setItem(KEY, keypair.secret()); } catch { /* memory only */ }
+  return keypair;
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
   status: "idle",
   step: "creating",
-  usdcBalance: "0.00",
-  xlmBalance: "0.00",
-  vaultBalances: {},
+  balances: EMPTY,
   log: [],
-  set: (patch) => set(patch),
-  addLog: (entry) =>
-    set({ log: [{ id: Math.random().toString(36).slice(2), at: new Date().toISOString(), ...entry }, ...get().log].slice(0, 5) }),
-  reset: () => {
-    clearStoredKeypair();
-    set({ status: "idle", step: "creating", errorStep: undefined, publicKey: undefined, secretKey: undefined, usdcBalance: "0.00", xlmBalance: "0.00", vaultBalances: {}, log: [] });
+
+  async setUp(config) {
+    if (get().status === "setting-up" || get().status === "ready") return;
+    set({ status: "setting-up", step: "creating", error: undefined });
+    const { secret } = get();
+    const keypair = secret ? Keypair.fromSecret(secret) : storedKeypair();
+    set({ address: keypair.publicKey(), secret: keypair.secret() });
+    try {
+      const balances = await setUpAccount(config, keypair, (step) => set({ step }));
+      set({ status: "ready", balances });
+    } catch (error) {
+      set({ status: "failed", error: error instanceof SetupError ? error.message : "Something went wrong. Try again." });
+    }
+  },
+
+  async reset(config) {
+    if (get().status === "setting-up") return;
+    try { sessionStorage.removeItem(KEY); } catch { /* nothing stored */ }
+    set({ status: "idle", address: undefined, secret: undefined, balances: EMPTY, log: [] });
+    await get().setUp(config);
+  },
+
+  addLog(message, txHash) {
+    set(({ log }) => ({ log: [{ id: (log[0]?.id ?? 0) + 1, message, txHash }, ...log].slice(0, 5) }));
   },
 }));
