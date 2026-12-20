@@ -44,7 +44,7 @@ jobs:
           ARGS=(
             --wasm-hash "$WASM_HASH"
             --network "$NETWORK"
-            --json result.json
+            --json "$GITHUB_WORKSPACE/result.json"
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           )
           if [ -n "$CALLBACK_URL" ]; then
