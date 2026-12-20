@@ -16,7 +16,7 @@ export function RebuildTerminal({ title, duration, steps, result, progress = 1, 
   const unfinished = result !== "running" && progress < 1;
   return (
     <div className="pm-board">
-      <div className="pm-term" data-lenis-prevent="">
+      <div className="pm-term">
         <div className="pm-term__ttl"><span>{title}</span><span>{duration}</span></div>
         {steps.map((s, i) => {
           const shown = Math.max(0, typed - before[i]);

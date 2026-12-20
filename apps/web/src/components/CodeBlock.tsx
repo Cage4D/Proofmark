@@ -24,7 +24,7 @@ export function CodeBlock({ title, aside, code, copy }: { title: string; aside?:
         <b>{title}</b>
         {copy ? <CopyButton value={code} label={title} /> : <span className="mono">{aside}</span>}
       </div>
-      <pre data-lenis-prevent="">{highlight(code)}</pre>
+      <pre>{highlight(code)}</pre>
     </div>
   );
 }
