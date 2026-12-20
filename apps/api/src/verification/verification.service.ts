@@ -62,8 +62,13 @@ export class VerificationService {
       orderBy: { createdAt: "desc" },
     });
     if (lastRebuild && lastRebuild.finishedAt && Date.now() - lastRebuild.finishedAt.getTime() < STALE_MS) {
+      // Keep the last rebuild result, but refresh the cheap checks (metadata,
+      // SEP-55 attestation and its commit, Stellar Expert). runChecks does not
+      // re-queue a rebuild that is still fresh.
+      await this.runChecks(network, contract.contractId, contract.wasmHash, { forceRebuild: true });
       const verdict = await this.currentVerdict(network, contract.contractId, contract.wasmHash);
-      return { status: "complete" as const, contract: this.toContractInfo(contract), verdict };
+      const fresh = await this.prisma.contract.findUniqueOrThrow({ where: { network_contractId: { network, contractId: contract.contractId } } });
+      return { status: "complete" as const, contract: this.toContractInfo(fresh), verdict };
     }
 
     await this.runChecks(network, contract.contractId, contract.wasmHash, { forceRebuild: true });
