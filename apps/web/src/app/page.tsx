@@ -58,6 +58,31 @@ export default function Home() {
           delay: 0.15,
           clearProps: "transform",
         });
+        gsap.from("[data-graphic='row']", {
+          opacity: 0,
+          x: -10,
+          duration: 0.45,
+          ease: "power2.out",
+          stagger: 0.12,
+          delay: 0.35,
+          clearProps: "transform",
+        });
+        gsap.from("[data-graphic='lines'] path", {
+          opacity: 0,
+          duration: 0.5,
+          ease: "power2.out",
+          stagger: 0.08,
+          delay: 0.7,
+        });
+        gsap.from("[data-graphic='verdict']", {
+          opacity: 0,
+          scale: 0.96,
+          transformOrigin: "center center",
+          duration: 0.55,
+          ease: "power2.out",
+          delay: 0.85,
+          clearProps: "transform",
+        });
         gsap.from("[data-reveal='section']", {
           opacity: 0,
           y: 16,
@@ -101,7 +126,7 @@ export default function Home() {
           </div>
           <div data-reveal="hero" style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "center" }}>
             <Link className="btn btn-primary" href="/demo">Try the before-you-sign check</Link>
-            <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>No wallet. No account.</span>
+            <Link className="btn btn-secondary" href="/search?q=orbit-vault">See a verified contract</Link>
           </div>
           <div data-reveal="hero" style={{ display: "flex", gap: "var(--space-5)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
             {[
@@ -117,8 +142,19 @@ export default function Home() {
           </div>
         </div>
 
-        <div data-reveal="visual" style={{ width: "100%", maxWidth: 560, justifySelf: "center" }}>
+        <div data-reveal="visual" style={{ width: "100%", maxWidth: 560, justifySelf: "center", display: "grid", gap: "var(--space-4)" }}>
           <ProofGraphic />
+          <div className="card" style={{ padding: "var(--space-4)", display: "grid", gap: "var(--space-3)", borderColor: "var(--color-border-strong)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
+              <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "var(--tracking-wide)" }}>Guard preview</span>
+              <span style={{ color: "var(--color-warning)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-medium)" }}>Warning</span>
+            </div>
+            <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>1 contract(s) in this transaction have no build proof.</p>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", paddingTop: "var(--space-2)", borderTop: "1px solid var(--color-border)" }}>
+              <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>Orbit Vault (copycat)</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-warning)", border: "1px dashed var(--color-warning)", padding: "4px 10px", borderRadius: "var(--radius-pill)" }}>Not verified</span>
+            </div>
+          </div>
         </div>
       </section>
 
