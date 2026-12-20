@@ -125,5 +125,5 @@ scripts/           deploy + source-archive + registry-publish helpers
 
 ## Authors
 
-- OLaoluwa John Falade
+- [Cage4D](https://github.com/Cage4D)
 - Agboola Olamidipupo
