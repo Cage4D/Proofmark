@@ -1,189 +1,115 @@
-"use client";
+import "./home.css";
+import { AudienceCard } from "@/components/AudienceCard";
+import { BadgeSnippet } from "@/components/BadgeSnippet";
+import { ButtonLink } from "@/components/Button";
+import { CodeBlock } from "@/components/CodeBlock";
+import { ContractSearch } from "@/components/ContractSearch";
+import { CopyCommand } from "@/components/CopyButton";
+import { DeepDive } from "@/components/DeepDive";
+import { GapChip } from "@/components/GapChip";
+import { Hands } from "@/components/Hands";
+import { Seal } from "@/components/Seal";
+import { StatCard } from "@/components/StatCard";
+import { FocusSearchButton } from "@/components/home/FocusSearchButton";
+import { HeroStrip } from "@/components/home/HeroStrip";
+import { LiveChecks } from "@/components/home/LiveChecks";
+import { SameButton } from "@/components/home/SameButton";
+import { GUARD_SNIPPET } from "@/lib/snippets";
 
-import Link from "next/link";
-import { useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { SearchBox } from "@/components/SearchBox";
-import { FocusSearchOnLoad } from "@/components/FocusSearchOnLoad";
-import { ActivityList } from "@/components/ActivityList";
-import { ProofGraphic } from "@/components/ProofGraphic";
-import { api } from "@/lib/api";
-
-const HOW = [
-  "We find the code a contract runs.",
-  "We check it against its published source: we rebuild it, and we check GitHub's signed build record.",
-  "Wallets and apps show you the result before you sign.",
-];
-
-const FALLBACK_EXAMPLES = [
-  { label: "orbit-vault", q: "orbit-vault" },
-  { label: "Orbit Vault (copycat)", q: "orbit-vault-copycat" },
-  { label: "Blend pool factory (testnet)", q: "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6" },
-];
+const BADGE = "[![Proofmark](https://proofmark.dev/badge/testnet/CAOR…7VQX.svg)](https://proofmark.dev/c/testnet/CAOR…7VQX)";
 
 export default function Home() {
-  const root = useRef<HTMLDivElement | null>(null);
-
-  const activity = useQuery({
-    queryKey: ["activity"],
-    queryFn: () => api.getActivity(10),
-  });
-
-  const demo = useQuery({
-    queryKey: ["demo-config"],
-    queryFn: () => api.getDemoConfig(),
-    staleTime: 60_000,
-  });
-
-  useEffect(() => {
-    if (!root.current) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    let ctx: { revert: () => void } | undefined;
-    import("gsap").then(({ default: gsap }) => {
-      ctx = gsap.context(() => {
-        gsap.from("[data-reveal='hero']", {
-          opacity: 0,
-          y: 18,
-          duration: 0.7,
-          ease: "power2.out",
-          stagger: 0.08,
-          clearProps: "transform",
-        });
-        gsap.from("[data-reveal='visual']", {
-          opacity: 0,
-          y: 24,
-          duration: 0.9,
-          ease: "power2.out",
-          delay: 0.15,
-          clearProps: "transform",
-        });
-        gsap.from("[data-graphic='row']", {
-          opacity: 0,
-          x: -10,
-          duration: 0.45,
-          ease: "power2.out",
-          stagger: 0.12,
-          delay: 0.35,
-          clearProps: "transform",
-        });
-        gsap.from("[data-graphic='lines'] path", {
-          opacity: 0,
-          duration: 0.5,
-          ease: "power2.out",
-          stagger: 0.08,
-          delay: 0.7,
-        });
-        gsap.from("[data-graphic='verdict']", {
-          opacity: 0,
-          scale: 0.96,
-          transformOrigin: "center center",
-          duration: 0.55,
-          ease: "power2.out",
-          delay: 0.85,
-          clearProps: "transform",
-        });
-        gsap.from("[data-reveal='section']", {
-          opacity: 0,
-          y: 16,
-          duration: 0.6,
-          ease: "power2.out",
-          stagger: 0.12,
-          delay: 0.25,
-          clearProps: "transform",
-        });
-      }, root);
-    });
-    return () => ctx?.revert();
-  }, []);
-
-  const contracts = (demo.data?.contracts ?? {}) as Record<string, { name?: string; contractId?: string; label?: string }>;
-  const examples = demo.data
-    ? [
-        { label: contracts.real?.name ?? "orbit-vault", q: contracts.real?.name ?? "orbit-vault" },
-        { label: contracts.copycat?.label ?? "Orbit Vault (copycat)", q: contracts.copycat?.name ?? "orbit-vault-copycat" },
-        { label: "Blend pool factory (testnet)", q: "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6" },
-      ]
-    : FALLBACK_EXAMPLES;
-
   return (
-    <main ref={root} style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "var(--space-10) var(--space-6) var(--space-11)" }}>
-      <FocusSearchOnLoad />
-
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "var(--space-9)", alignItems: "center", paddingTop: "var(--space-6)", paddingBottom: "var(--space-9)" }}>
-        <div style={{ maxWidth: 700, display: "grid", gap: "var(--space-6)" }}>
-          <p data-reveal="hero" style={{ color: "var(--color-accent)", fontSize: "var(--text-sm)", fontWeight: "var(--weight-regular)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>
-            Proofmark · Stellar testnet
+    <main>
+      <section className="hero pm-grid">
+        <div className="wrap">
+          <p className="pm-status">Checks contracts on Stellar testnet, with proof recorded on-chain</p>
+          <h1 className="pm-display-xl">Know what you&apos;re signing.</h1>
+          <p className="pm-sub">
+            Anyone about to use a Stellar app can see, before signing, whether the contract&apos;s code matches its published source.
           </p>
-          <h1 data-reveal="hero" style={{ fontSize: "clamp(2.2rem, 5vw, 3.5rem)", lineHeight: 1.06, letterSpacing: "-0.03em", fontWeight: "var(--weight-regular)", margin: 0, maxWidth: 760 }}>
-            Know what you&apos;re signing.
-          </h1>
-          <p data-reveal="hero" style={{ color: "var(--color-text-muted)", fontSize: "var(--text-md)", maxWidth: "40rem", margin: 0, lineHeight: "var(--leading-normal)" }}>
-            See whether a Stellar contract&apos;s code matches its published source before you sign.
-          </p>
-          <div data-reveal="hero">
-            <SearchBox id="site-search" examples={examples} />
+          <div className="hero-search"><ContractSearch /></div>
+          <div className="ctas">
+            <ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink>
+            <ButtonLink href="/how">How we verify</ButtonLink>
           </div>
-          <div data-reveal="hero" style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "center" }}>
-            <Link className="btn btn-primary" href="/demo">Try the before-you-sign check</Link>
-            <Link className="btn btn-secondary" href="/search?q=orbit-vault">See a verified contract</Link>
-          </div>
-          <div data-reveal="hero" style={{ display: "flex", gap: "var(--space-5)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            {[
-              ["Real checks", "Rebuild + GitHub record"],
-              ["Before you sign", "Guard inspects the transaction"],
-              ["On testnet", "Real contracts, real checks"],
-            ].map(([k, v]) => (
-              <div key={k} style={{ display: "grid", gap: 2 }}>
-                <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text)" }}>{k}</span>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>{v}</span>
-              </div>
-            ))}
-          </div>
+          <HeroStrip />
         </div>
+      </section>
 
-        <div data-reveal="visual" style={{ width: "100%", maxWidth: 560, justifySelf: "center", display: "grid", gap: "var(--space-4)" }}>
-          <ProofGraphic />
-          <div className="card" style={{ padding: "var(--space-4)", display: "grid", gap: "var(--space-3)", borderColor: "var(--color-border-strong)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
-              <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "var(--tracking-wide)" }}>Guard preview</span>
-              <span style={{ color: "var(--color-warning)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-regular)" }}>Warning</span>
-            </div>
-            <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>1 contract(s) in this transaction have no build proof.</p>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", paddingTop: "var(--space-2)", borderTop: "1px solid var(--color-border)" }}>
-              <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>Orbit Vault (copycat)</span>
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-warning)", border: "1px dashed var(--color-warning)", padding: "4px 10px", borderRadius: "var(--radius-pill)" }}>Not verified</span>
-            </div>
+      <section className="gap">
+        <div className="wrap">
+          <h2><span className="pm-mark">Most Stellar contracts can&apos;t <br className="wide-only" />prove their code yet.</span></h2>
+          <p className="pm-lede gap-lede">
+            A wallet shows you a button. It doesn&apos;t show you whether the code behind it is the code its authors published.
+            Most contracts can&apos;t prove that yet, and the person signing should be told.
+          </p>
+        </div>
+        <div className="gap-art"><Hands /><GapChip /></div>
+        <div className="wrap stats">
+          <StatCard source="Checked on testnet" sample value={38} of={1204}><p>contract codes we&apos;ve checked have build proof.</p></StatCard>
+          <StatCard source="Guard, last 24 hours" sample value={214}><p>transactions checked before signing. 9 stopped.</p></StatCard>
+        </div>
+      </section>
+
+      <SameButton />
+
+      <section className="wrap checks" id="checks">
+        <div>
+          <h2 className="pm-heading">Checks on Stellar testnet, as they happen.</h2>
+          <p>Every lookup and every Guard decision shows up here, with a link to the transaction.</p>
+          <FocusSearchButton />
+        </div>
+        <LiveChecks />
+      </section>
+
+      <section className="pm-ice deep">
+        <div className="wrap">
+          <h2 className="pm-heading">
+            How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes the result to Stellar.</em>
+          </h2>
+          <DeepDive />
+        </div>
+      </section>
+
+      <section className="aud">
+        <div className="wrap">
+          <h2 className="pm-heading">
+            One verdict, wherever people sign. <em>Proofmark is for the person signing and for everyone who builds the screen they sign on.</em>
+          </h2>
+          <div className="audience">
+            <AudienceCard icon="person" title="People signing">See whether a contract runs its published source before you approve anything.</AudienceCard>
+            <AudienceCard icon="wallet" title="Wallets">Run the Guard in your confirm screen and stop unproven contracts by default.</AudienceCard>
+            <AudienceCard icon="code" title="App teams">Publish with build proof and show the badge, so users can check you in one click.</AudienceCard>
+            <AudienceCard icon="eye" title="Explorers">Show the same plain verdict next to every contract page.</AudienceCard>
           </div>
         </div>
       </section>
 
-      <section data-reveal="section" style={{ marginTop: "var(--space-6)", display: "grid", gap: "var(--space-4)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-4)", alignItems: "baseline", flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: "var(--text-lg)", margin: 0 }}>Recent checks</h2>
-          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Latest results</span>
+      <section className="teams">
+        <div className="wrap">
+          <h2 className="pm-heading">
+            Show people your contract is the code in your repo. <em>Add a badge to your README, or put the Guard in your app&apos;s signing flow.</em>
+          </h2>
+          <div className="split">
+            <BadgeSnippet verdict="MATCHED" display={BADGE} markdown={BADGE} />
+            <CodeBlock title="Add the check to your app" aside="@proofmark/guard" code={GUARD_SNIPPET} />
+          </div>
         </div>
-        <ActivityList
-          loading={activity.isLoading}
-          error={activity.isError}
-          onRetry={() => activity.refetch()}
-          items={activity.data}
-        />
       </section>
 
-      <section data-reveal="section" style={{ marginTop: "var(--space-10)", display: "grid", gap: "var(--space-5)", maxWidth: 980 }}>
-        <div style={{ display: "grid", gap: "6px" }}>
-          <p style={{ color: "var(--color-accent)", fontSize: "var(--text-xs)", fontWeight: "var(--weight-regular)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>How it works</p>
-          <h2 style={{ fontSize: "var(--text-xl)", margin: 0, letterSpacing: "var(--tracking-tight)" }}>Proof before a signature.</h2>
+      <section className="closeband pm-grid">
+        <div className="wrap close">
+          <div>
+            <h2>Check a contract before your next signature.</h2>
+            <p className="pm-lede">No wallet, no account. Look one up, or watch the Guard stop a copycat on testnet.</p>
+            <div className="ctas">
+              <ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink>
+              <CopyCommand command="npm i @proofmark/guard" />
+            </div>
+          </div>
+          <Seal />
         </div>
-        <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-          {HOW.map((step, i) => (
-            <li key={i} className="card" style={{ padding: "var(--space-6)", display: "grid", gap: "var(--space-3)", minHeight: 160 }}>
-              <span style={{ color: "var(--color-accent)", fontSize: "var(--text-sm)", fontFamily: "var(--font-mono-stack)" }}>0{i + 1}</span>
-              <p style={{ margin: 0, color: "var(--color-text-muted)", fontSize: "var(--text-sm)", lineHeight: "var(--leading-normal)", maxWidth: 28 * 16 }}>{step}</p>
-            </li>
-          ))}
-        </ol>
       </section>
     </main>
   );
