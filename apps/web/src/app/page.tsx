@@ -6,11 +6,10 @@ import { CodeBlock } from "@/components/CodeBlock";
 import { ContractSearch } from "@/components/ContractSearch";
 import { CopyCommand } from "@/components/CopyButton";
 import { DeepDive } from "@/components/DeepDive";
-import { GapChip } from "@/components/GapChip";
-import { Hands } from "@/components/Hands";
 import { Seal } from "@/components/Seal";
 import { StatCard } from "@/components/StatCard";
 import { FocusSearchButton } from "@/components/home/FocusSearchButton";
+import { GapArt } from "@/components/home/GapArt";
 import { HeroStrip } from "@/components/home/HeroStrip";
 import { LiveChecks } from "@/components/home/LiveChecks";
 import { SameButton } from "@/components/home/SameButton";
@@ -45,7 +44,7 @@ export default function Home() {
             Most contracts can&apos;t prove that yet, and the person signing should be told.
           </p>
         </div>
-        <div className="gap-art"><Hands /><GapChip /></div>
+        <GapArt />
         <div className="wrap stats">
           <StatCard source="Checked on testnet" sample value={38} of={1204}><p>contract codes we&apos;ve checked have build proof.</p></StatCard>
           <StatCard source="Guard, last 24 hours" sample value={214}><p>transactions checked before signing. 9 stopped.</p></StatCard>

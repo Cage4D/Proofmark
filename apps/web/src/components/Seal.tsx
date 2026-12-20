@@ -79,5 +79,6 @@ function drawSeal(ctx: CanvasRenderingContext2D, { width, height }: { width: num
 }
 
 export function Seal() {
-  return <canvas ref={useCanvas(drawSeal)} className="seal" aria-hidden="true" />;
+  const { ref } = useCanvas(drawSeal);
+  return <canvas ref={ref} className="seal" aria-hidden="true" />;
 }

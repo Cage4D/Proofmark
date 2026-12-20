@@ -24,7 +24,8 @@ function DotIcon({ icon }: { icon: AudienceIcon }) {
       ctx.fill();
     }));
   }, [icon]);
-  return <canvas ref={useCanvas(draw)} aria-hidden="true" />;
+  const { ref } = useCanvas(draw);
+  return <canvas ref={ref} aria-hidden="true" />;
 }
 
 export function AudienceCard({ icon, title, children }: { icon: AudienceIcon; title: string; children: string }) {
