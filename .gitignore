@@ -34,3 +34,7 @@ Thumbs.db
 
 # prisma
 apps/api/prisma/dev.db
+
+# rust
+contracts/*/target/
+contracts/*/test_snapshots/

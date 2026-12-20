@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Network {
+  testnet
+  mainnet
+}
+
+enum Level {
+  MATCHED
+  ATTESTED
+  BUILT_IN
+  NONE
+  MISMATCH
+}
+
+enum CheckMethod {
+  META_PARSE
+  SEP55_ATTESTATION
+  SEP58_REBUILD
+  STELLAR_EXPERT
+}
+
+enum CheckStatus {
+  QUEUED
+  RUNNING
+  PASSED
+  FAILED
+  NOT_APPLICABLE
+  ERROR
+}
+
+enum GuardDecision {
+  OK
+  WARN
+  BLOCK
+}
+
+model Contract {
+  id          String    @id @default(cuid())
+  network     Network
+  contractId  String
+  wasmHash    String?
+  displayName String?
+  homeDomain  String?
+  registry    Json?
+  isBuiltIn   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  wasm        Wasm?     @relation(fields: [wasmHash], references: [hash])
+  verdicts    Verdict[]
+  @@unique([network, contractId])
+  @@index([network, wasmHash])
+}
+
+model Wasm {
+  hash        String    @id
+  network     Network
+  sizeBytes   Int?
+  sourceRepo  String?
+  homeDomain  String?
+  gitCommit   String?
+  build       Json?
+  attestation Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  contracts   Contract[]
+  verdicts    Verdict[]
+}
+
+model Verdict {
+  id          String   @id @default(cuid())
+  network     Network
+  contractId  String
+  wasmHash    String
+  level       Level
+  reason      String
+  checks      Json
+  checkedAt   DateTime
+  onchainTxHash String?
+  contract    Contract @relation(fields: [network, contractId], references: [network, contractId])
+  wasm        Wasm     @relation(fields: [wasmHash], references: [hash])
+  @@index([network, contractId, checkedAt])
+  @@index([network, wasmHash])
+}
+
+model CheckRun {
+  id         String      @id @default(cuid())
+  network    Network
+  contractId String?
+  wasmHash   String?
+  method     CheckMethod
+  status     CheckStatus
+  summary    String?
+  details    Json?
+  error      String?
+  runUrl     String?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime    @default(now())
+  @@index([network, wasmHash, method, createdAt])
+}
+
+model GuardInspection {
+  id         String        @id @default(cuid())
+  network    Network
+  xdrSha256  String
+  contracts  Json
+  decision   GuardDecision
+  source     String
+  txHash     String?
+  createdAt  DateTime      @default(now())
+  @@index([createdAt])
+}

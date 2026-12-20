@@ -160,7 +160,7 @@ export function ContractPageClient() {
   const proofChecks = orderMethods(checks.filter((c) => c.method === "SEP58_REBUILD" || c.method === "SEP55_ATTESTATION"));
   const verdictContractId = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID;
   const onchainTxHash = wasm?.onchainTxHash ?? null;
-  const badgeUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4010"}/v1/badge/${network}/${contract.id}.svg`;
+  const badgeUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000"}/v1/badge/${network}/${contract.id}.svg`;
   const badgeMd = `![Proofmark verification](${badgeUrl})`;
 
   return (

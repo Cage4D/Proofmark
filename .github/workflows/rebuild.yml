@@ -1,0 +1,66 @@
+name: SEP-58 rebuild
+
+on:
+  workflow_dispatch:
+    inputs:
+      checkId:
+        required: true
+      network:
+        required: true
+        default: testnet
+      wasmHash:
+        required: true
+      contractId:
+        required: true
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run colibri strict SEP-58 verify
+        id: verify
+        run: |
+          deno run -A npm:@colibri/build-verification verify \
+            --network "${{ inputs.network }}" \
+            --contract-id "${{ inputs.contractId }}" \
+            --wasm-hash "${{ inputs.wasmHash }}" \
+            --json > result.json || true
+          cat result.json
+      - name: Post result to API
+        if: env.CALLBACK_URL != ''
+        env:
+          CALLBACK_URL: ${{ vars.REBUILD_CALLBACK_URL }}
+          CALLBACK_SECRET: ${{ secrets.REBUILD_CALLBACK_SECRET }}
+        run: |
+          node - <<'JS'
+          const fs = require("fs");
+          const crypto = require("crypto");
+          const r = JSON.parse(fs.readFileSync("result.json", "utf8"));
+          const body = JSON.stringify({
+            checkId: process.env.CHECK_ID,
+            status: r.status ?? "ERROR",
+            originalHash: process.env.WASM_HASH,
+            rebuiltHash: r.rebuiltHash,
+            image: r.image,
+            sourceSha256: r.sourceSha256,
+            sourceUri: r.sourceUri,
+            runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+            log: (r.log ?? "").slice(-200 * 100),
+          });
+          const sig = crypto.createHmac("sha256", process.env.CALLBACK_SECRET).update(body).digest("hex");
+          fetch(process.env.CALLBACK_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-proofmark-signature": sig },
+            body,
+          }).then(async (res) => {
+            if (!res.ok) { console.error(await res.text()); process.exit(1); }
+          });
+          JS
+        env:
+          CHECK_ID: ${{ inputs.checkId }}
+          WASM_HASH: ${{ inputs.wasmHash }}

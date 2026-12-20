@@ -19,7 +19,7 @@ import {
 } from "@proofmark/shared";
 import type { z } from "zod";
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4010";
+const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
 
 export class ApiError extends Error {
   status: number;
@@ -68,7 +68,7 @@ export const api = {
     request<{ data: GuardResult }>("/v1/guard/inspect", GuardInspectResponse, { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
   markGuardSubmitted: (id: string, txHash: string) =>
     request("/v1/guard/inspections/" + encodeURIComponent(id) + "/submitted", GuardSubmittedResponse, { method: "POST", body: JSON.stringify({ txHash }) }).then((r) => r.data),
-  demoFund: (address: string) => request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ address }) }).then((r) => r.data),
+  demoFund: (accountId: string) => request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ accountId }) }).then((r) => r.data),
   getDemoConfig: () => request<{ data: DemoConfig }>("/v1/demo/config", DemoConfigResponse).then((r) => r.data),
   getWasm: (network: string, hash: string) =>
     request<{ data: WasmDetail }>(`/v1/wasm/${network}/${encodeURIComponent(hash)}`, WasmResponse).then((r) => r.data),

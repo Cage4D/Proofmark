@@ -1,0 +1,50 @@
+name: Release orbit-vault (full proof)
+
+# Builds orbit-vault with SEP-58 metadata inside the pinned Stellar CLI image,
+# attests the Wasm with GitHub build provenance (SEP-55), publishes the source
+# archive as a release asset, and uploads the Wasm as an artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive source and compute source_sha256
+        run: bash scripts/make-source-archive.sh contracts/orbit-vault dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-vault-source
+          path: dist/source.tar.gz
+      - name: Build orbit-vault with SEP-58 metadata in pinned image
+        run: |
+          SHA=$(sha256sum dist/source.tar.gz | cut -d' ' -f1)
+          REPO="github:${{ github.repository }}"
+          URI="https://github.com/${{ github.repository }}/releases/download/source-archive/source.tar.gz"
+          IMAGE="docker.io/stellar/stellar-cli@sha256:${STELLAR_CLI_DIGEST}"
+          docker run --rm -v "$PWD:/work" -w /work/contracts/orbit-vault "$IMAGE" \
+            stellar contract build \
+            --meta source_repo="$REPO" \
+            --meta home_domain="${{ vars.HOME_DOMAIN }}" \
+            --meta bldimg="$IMAGE" \
+            --meta source_sha256="$SHA" \
+            --meta source_uri="$URI"
+      - name: Attest build provenance (SEP-55)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: contracts/orbit-vault/target/wasm32v1-none/release/orbit-vault.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-vault-wasm
+          path: contracts/orbit-vault/target/wasm32v1-none/release/orbit-vault.wasm
+      - name: Publish source archive as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: source-archive
+          files: dist/source.tar.gz

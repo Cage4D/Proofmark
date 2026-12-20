@@ -6,13 +6,18 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "pnpm run --parallel --aggregate-output /^dev:/",
+    "setup": "pnpm install && docker compose up -d && pnpm --filter @proofmark/shared build && pnpm --filter @proofmark/api prisma:generate && pnpm --filter @proofmark/api prisma:push && pnpm --filter @proofmark/api seed",
+    "dev": "pnpm run --parallel --aggregate-output dev:api dev:web",
     "dev:web": "pnpm --filter @proofmark/web dev",
+    "dev:api": "pnpm --filter @proofmark/api dev",
     "dev:mock": "prism mock openapi/openapi.yaml -p 4010 --host 127.0.0.1",
-    "build": "pnpm --filter @proofmark/web build",
+    "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test && pnpm contracts:test",
     "lint": "pnpm --filter @proofmark/web lint",
-    "generate:types": "pnpm --filter @proofmark/shared generate:types"
+    "generate:types": "pnpm --filter @proofmark/shared generate:types",
+    "contracts:test": "cargo test --manifest-path contracts/verdicts/Cargo.toml && cargo test --manifest-path contracts/orbit-vault/Cargo.toml && cargo test --manifest-path contracts/orbit-vault-copycat/Cargo.toml",
+    "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts"
   },
   "devDependencies": {
     "@stoplight/prism-cli": "^5.14.2",

@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: proofmark
+      POSTGRES_PASSWORD: proofmark
+      POSTGRES_DB: proofmark
+    ports:
+      - "5432:5432"
+    volumes:
+      - proofmark_pg:/var/lib/postgresql/data
+
+volumes:
+  proofmark_pg:

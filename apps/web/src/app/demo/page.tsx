@@ -80,7 +80,7 @@ export default function DemoPage() {
   const usdcCode = (raw.tokenCode as string) || "USDC";
   const usdcIssuer = (raw.tokenIssuer as string) || "";
 
-  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4010";
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
   const activeAddress = mode === "wallet" ? walletAddress : store.publicKey;
   const canDeposit = mode === "wallet" ? !!walletAddress : store.status === "ready";
 

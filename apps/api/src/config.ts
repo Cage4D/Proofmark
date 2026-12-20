@@ -1,0 +1,50 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().min(1).default("postgresql://proofmark:proofmark@127.0.0.1:5432/proofmark?schema=public"),
+  CORS_ORIGIN: z.string().min(1).default("http://localhost:3000"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  STELLAR_NETWORK: z.enum(["testnet", "mainnet"]).default("testnet"),
+  STELLAR_RPC_URL: z.string().url().default("https://soroban-testnet.stellar.org"),
+  STELLAR_NETWORK_PASSPHRASE: z.string().min(1).default("Test SDF Network ; September 2015"),
+  HORIZON_URL: z.string().url().default("https://horizon-testnet.stellar.org"),
+
+  PUBLIC_API_URL: z.string().url().default("http://127.0.0.1:4000"),
+  PUBLIC_WEB_URL: z.string().url().default("http://127.0.0.1:3000"),
+
+  GITHUB_TOKEN: z.string().optional(),
+  REBUILD_REPO: z.string().optional(),
+  REBUILD_CALLBACK_SECRET: z.string().optional(),
+  REBUILD_WORKFLOW: z.string().default("rebuild.yml"),
+  ADMIN_TOKEN: z.string().optional(),
+
+  VERDICTS_CONTRACT_ID: z.string().optional(),
+  VERIFIER_SECRET: z.string().optional(),
+  DEMO_ISSUER_SECRET: z.string().optional(),
+  DEMO_VAULT_ID: z.string().optional(),
+  DEMO_COPYCAT_ID: z.string().optional(),
+  DEMO_TOKEN_ID: z.string().optional(),
+  REGISTRY_CONTRACT_ID: z.string().optional(),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+let cached: Env | null = null;
+
+export function loadEnv(): Env {
+  if (cached) return cached;
+  const parsed = EnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid environment: ${message}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+export function env(): Env {
+  return loadEnv();
+}

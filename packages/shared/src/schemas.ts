@@ -20,6 +20,7 @@ export const Verdict = z.object({
   reason: z.string(),
   checkedAt: z.string(),
   staleness: z.enum(["fresh", "stale"]),
+  onchainTxHash: z.string().nullable().optional(),
 });
 
 export const Check = z.object({
@@ -116,6 +117,11 @@ export const Health = z.object({
 export const DemoConfig = z.object({
   network: Network,
   contracts: z.record(z.string(), z.unknown()),
+  rpcUrl: z.string().optional(),
+  horizonUrl: z.string().optional(),
+  explorerBase: z.string().optional(),
+  tokenCode: z.string().optional(),
+  tokenIssuer: z.string().optional(),
 });
 
 // Response wrappers
