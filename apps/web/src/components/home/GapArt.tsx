@@ -8,8 +8,9 @@ import { canMove, gsap, isAhead, useGSAP } from "@/lib/motion";
 import { useCanvas } from "@/lib/useCanvas";
 
 /**
- * Moment 1 (SITE.md §8). The hands reach for each other as you scroll and stop short; the check appears in the gap;
- * once it settles, a wave runs back through both hands. It plays once, then stays on the approved still frame.
+ * Moment 1 (SITE.md §8). The hands reach for each other as they scroll in and stop short while they are still fully on
+ * screen. The check appears in the gap and the wave starts in the same instant, so nobody has scrolled past it.
+ * It plays once, then stays on the approved still frame.
  */
 export function GapArt() {
   const root = useRef<HTMLDivElement>(null);
@@ -28,12 +29,12 @@ export function GapArt() {
   }
 
   useGSAP(() => {
-    const section = root.current!.closest("section")!;
-    if (!canMove() || !isAhead(section)) return;
+    const art = root.current!;
+    if (!canMove() || !isAhead(art)) return;
     frame.arrive = 0;
     setChip("waiting");
     redraw();
-    const settle = gsap.delayedCall(CHECK_MS / 1000, () => { setChip("settled"); runWave(); }).pause();
+    const settle = gsap.delayedCall(CHECK_MS / 1000, () => setChip("settled")).pause();
     // Scrubs its own value: killing the trigger rewinds that value, and the hands must stay where they met.
     const scrub = { at: 0 };
     let met = false;
@@ -53,8 +54,9 @@ export function GapArt() {
         reach.scrollTrigger?.kill();
         setChip("checking");
         settle.restart(true);
+        runWave();
       },
-      scrollTrigger: { trigger: section, start: "top 70%", endTrigger: root.current, end: "center center", scrub: 0.3 },
+      scrollTrigger: { trigger: art, start: "top bottom", end: "center 65%", scrub: true },
     });
     return () => { wave.current?.kill(); Object.assign(frame, STILL); };
   }, { scope: root });
