@@ -108,10 +108,22 @@ async function createContract(wasmHash: string, constructorArgs: StellarSdk.xdr.
 }
 
 async function deployStellarAsset(issuerAddress: string): Promise<string> {
-  // The Stellar Asset Contract for USDC:<issuer> is derived deterministically.
+  // The SAC id is derived deterministically, but the asset contract must still be
+  // DEPLOYED: the vault calls token::Client::transfer on it, and an undeployed SAC
+  // fails simulation with HostError: Error(Storage, MissingValue).
   const asset = new StellarSdk.Asset("USDC", issuerAddress);
   const contractId = asset.contractId(PASSPHRASE);
-  console.log(`demo-usdc SAC: ${contractId}`);
+  try {
+    const account = await server.getAccount(source.publicKey());
+    const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
+      .addOperation(StellarSdk.Operation.createStellarAssetContract({ asset }))
+      .setTimeout(60)
+      .build();
+    await send(tx);
+    console.log(`demo-usdc SAC deployed: ${contractId}`);
+  } catch (e) {
+    console.log(`demo-usdc SAC already deployed (or failed to deploy): ${contractId} (${String(e).slice(0, 120)})`);
+  }
   return contractId;
 }
 

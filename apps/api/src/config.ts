@@ -4,7 +4,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1).default("postgresql://proofmark:proofmark@127.0.0.1:5432/proofmark?schema=public"),
-  CORS_ORIGIN: z.string().min(1).default("http://localhost:3000"),
+  CORS_ORIGIN: z.string().min(1).default("http://localhost:3000,http://127.0.0.1:3000"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
   STELLAR_NETWORK: z.enum(["testnet", "mainnet"]).default("testnet"),

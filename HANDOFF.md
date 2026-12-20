@@ -18,6 +18,7 @@ No invented verdicts: a contract with no positive proof resolves to `NONE`.
 | Demo USDC SAC | `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX` |
 | wasm hashes | verdicts `51421e0590dc7b0a3f75fa53e8c44b1bde3548391ef3f6d2c341fba7e00c553e`, vault `4991e12fa1721a1399e124b06de51f0379bd79010c4d01d86d0f21f67ae3add9`, copycat `2839a0550c66d6c39ba347835aa4d739cf2f2cb40a41a44d1849438425147b80` |
 | Verifier allowlist tx (`add_verifier`) | `118ec7f99faef3466a22bd2e2aa757ebfaa16d046accf7b14f8f7fb01e363485` |
+| Demo-USDC SAC deploy tx (`createStellarAssetContract`) | `033af1019854b44c11178ed72bd3304aa58828da1164174b20e5b10ee188a829` |
 | Verdict record tx (orbit-vault) | `e766919572dd96ce7c141d454c2786e935e1c1f91d78ab497328937926ceb320` |
 | Verdict record tx (orbit-vault-copycat) | `65a56dded20fa83d565302823f761e847cfdea0913aa494ca6869b10d5136365` |
 | Admin / deployer / demo-USDC issuer address | `GDJHDCVK5GLQUZ4YCCIDDMF3B4UH5NQIB4SBLKXZAAZP7BPJZJVQ5BJA` (same keypair for all three) |
@@ -76,7 +77,7 @@ Fixed so those pages work against the real API:
 ## NOT verified / known gaps
 
 - **No real browser session.** Client-side queries (React Query fetches), wallet connect, the throwaway-account setup, deposit signing and the guard panel were never clicked through in a browser; only SSR + the API calls behind them were checked.
-- **Deposit transactions not sent.** The two "deposit" rows in README (`Real deposit tx`, `Copycat deposit attempt tx`) are still pending. A simulated `deposit(addr, 1000)` fails with `HostError: Error(Storage, MissingValue)` because the demo account has no mock-USDC balance/trustline yet — run the web setup flow (or manually `changeTrust` + `demo/fund`) before asserting the deposit.
+- **Deposit transactions not sent.** Simulation now succeeds for a funded+trustlined account (see "Late fixes"), but no signed deposit tx has been submitted yet, so the two "deposit" rows in README (`Real deposit tx`, `Copycat deposit attempt tx`) remain pending.
 - `pnpm dev:mock` (Prism) still serves the spec examples; anything set to `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4010` is mock data, not verification.
 - On-chain verdicts are written only for `network === "testnet"` and non-`BUILT_IN`; mainnet lookups are read-only by design (`assertNetwork(..., write=false)`).
 - Verdict rows are appended on every refresh (by design, it is a log). `currentVerdict` reads the newest row.
@@ -89,6 +90,12 @@ Fixed so those pages work against the real API:
 - `verifyContract` → `refreshVerdict`: `onchainTxHash` was reset to `null` on every refresh where the level was unchanged, so the newest row (the one shown) lost the tx hash. Now the previous hash is carried forward unless the level actually changed.
 - `apps/api` TS config: TS 5.9 rejects `moduleResolution: bundler` with `module: commonjs` — fixed to `node`, with a path map to `packages/shared/dist/types/index.d.ts`. `packages/shared` builds both CJS (`dist/cjs`) and types (`dist/types`).
 - Earlier: `Wasm` row had to be created before the `Contract` upsert (FK), and `CheckRun.contractId` had to become nullable for wasm-level checks.
+
+## Late fixes (after handoff was first written)
+
+- **CORS**: `CORS_ORIGIN` is now a comma-separated allowlist (`main.ts` splits it), and the default/env value is `http://localhost:3000,http://127.0.0.1:3000`. Before this the API only answered `Access-Control-Allow-Origin` for `localhost`, so the app served from `127.0.0.1:3000` had every fetch blocked by the browser.
+- **Browser wallet import**: `apps/web/src/lib/wallet.ts` had `await import(/* webpackIgnore: true */ "@creit.tech/stellar-wallets-kit")`, which makes the browser see a bare specifier → "failed to resolve module specifier '@creit.tech/stellar-wallets-kit'". Removed the webpackIgnore comment; the package is a normal dependency and now bundles.
+- **Guard `HostError: Error(Storage, MissingValue)` on deposit**: root cause was that `scripts/deploy-contracts.ts` only *derived* the demo-USDC SAC id with `asset.contractId(...)` and never deployed the asset contract. The vault constructor stores that address, so `balance()` worked but `deposit()` → `token::Client::transfer` hit a missing contract instance and the guard's `simulateFootprint` surfaced MissingValue. Deployed the SAC on testnet with `Operation.createStellarAssetContract` — tx `033af1019854b44c11178ed72bd3304aa58828da1164174b20e5b10ee188a829` — and patched `deployStellarAsset()` to deploy it on every run (idempotent: catches "already deployed"). Verified afterwards: a fresh throwaway with trustline + 100 USDC simulates `deposit` successfully (`prepareTransaction` OK), and `POST /v1/guard/inspect` on that deposit tx returns `WARN` listing both the vault (`NONE`) and the SAC (`BUILT_IN`).
 
 ## Repo map
 
