@@ -2,7 +2,9 @@
 
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError } from "@/lib/api";
+import type { LookupResult } from "@proofmark/shared";
 
 type Example = { label: string; q: string };
 
@@ -12,6 +14,11 @@ function looksObviouslyInvalid(q: string) {
   if (q.length < 2) return true;
   if (!/^[a-zA-Z0-9._:-]+$/.test(q)) return true;
   return false;
+}
+
+function shortId(id: string) {
+  if (id.length <= 14) return id;
+  return `${id.slice(0, 8)}…${id.slice(-6)}`;
 }
 
 export function SearchBox({
@@ -30,35 +37,56 @@ export function SearchBox({
   onSubmit?: (q: string) => void;
 }) {
   const router = useRouter();
+  const [value, setValue] = useState(defaultValue);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [debounced, setDebounced] = useState(defaultValue.trim());
+  const [results, setResults] = useState<LookupResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const req = useRef(0);
 
-  function submit(q: string) {
-    const value = q.trim();
-    if (!value) return;
-    if (looksObviouslyInvalid(value)) {
+  useEffect(() => { setValue(defaultValue); setDebounced(defaultValue.trim()); }, [defaultValue]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value.trim()), 300);
+    return () => clearTimeout(t);
+  }, [value]);
+
+  useEffect(() => {
+    const q = debounced;
+    if (!q || looksObviouslyInvalid(q)) { setResults(null); setLoading(false); return; }
+    let cancelled = false;
+    const n = ++req.current;
+    setLoading(true);
+    api.lookup(q, "testnet")
+      .then((r) => { if (!cancelled && n === req.current) { setResults(r); setOpen(true); } })
+      .catch(() => { if (!cancelled && n === req.current) setResults(null); })
+      .finally(() => { if (!cancelled && n === req.current) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [debounced]);
+
+  function go(q: string) {
+    const v = q.trim();
+    if (!v) return;
+    if (looksObviouslyInvalid(v)) {
       setLocalError("That doesn't look like a Registry name, contract ID or code fingerprint.");
       return;
     }
     setLocalError(null);
-    if (onSubmit) {
-      onSubmit(value);
-      return;
-    }
-    router.push(`/search?q=${encodeURIComponent(value)}`);
+    setOpen(false);
+    if (onSubmit) { onSubmit(v); return; }
+    router.push(`/search?q=${encodeURIComponent(v)}`);
   }
 
   const shownError = error ?? localError;
+  const showPanel = open && !!debounced && !looksObviouslyInvalid(debounced) && (loading || results);
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-3)" }}>
+    <div style={{ display: "grid", gap: "var(--space-3)", position: "relative" }}>
       <form
         role="search"
         aria-label="Search contracts"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const q = new FormData(e.currentTarget).get("q")?.toString() ?? "";
-          submit(q);
-        }}
+        onSubmit={(e) => { e.preventDefault(); go(value); }}
         style={{ display: "flex", gap: "var(--space-2)", alignItems: "stretch" }}
       >
         <label style={{ position: "relative", flex: 1 }}>
@@ -68,10 +96,13 @@ export function SearchBox({
           <input
             id={id}
             name="q"
-            defaultValue={defaultValue}
+            value={value}
             placeholder={placeholder}
             aria-label="Search contracts"
-            onChange={() => { if (localError) setLocalError(null); }}
+            autoComplete="off"
+            onChange={(e) => { setValue(e.target.value); if (localError) setLocalError(null); setOpen(true); }}
+            onFocus={() => { if (results) setOpen(true); }}
+            onBlur={() => { setTimeout(() => setOpen(false), 120); }}
             style={{
               width: "100%",
               minHeight: 48,
@@ -85,11 +116,41 @@ export function SearchBox({
             }}
           />
         </label>
-        <button type="submit" className="btn btn-primary" style={{ minHeight: 48, paddingInline: 20 }}>
-          Search
+        <button type="submit" className="btn btn-primary" aria-label="Search" style={{ minHeight: 48, paddingInline: 16 }}>
+          <MagnifyingGlass size={18} aria-hidden="true" />
         </button>
       </form>
-      {shownError && <p style={{ color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>{shownError}</p>}
+      {showPanel && (
+        <div className="card" style={{ position: "absolute", top: "52px", left: 0, right: 0, zIndex: 15, padding: "var(--space-2)", borderColor: "var(--color-border-strong)", background: "var(--color-surface-raised)" }}>
+          {loading && <p style={{ margin: 0, padding: "10px 12px", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Looking up…</p>}
+          {!loading && results?.kind === "contract" && results.contractId && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { router.push(`/c/${results.network ?? "testnet"}/${results.contractId}`); setOpen(false); }} style={{ width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "transparent", border: "none", color: "inherit", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: "var(--space-3)" }}>
+              <span style={{ fontSize: "var(--text-sm)" }}>{shortId(results.contractId)}</span>
+              <span className="mono muted" style={{ fontSize: "var(--text-xs)" }}>{shortId(results.contractId)}</span>
+            </button>
+          )}
+          {!loading && results?.kind === "many" && (results.matches ?? []).map((m, i) => {
+            const id = String((m as { contractId?: string }).contractId ?? "");
+            const name = (m as { displayName?: string }).displayName;
+            if (!id) return null;
+            return (
+              <button key={id + i} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { router.push(`/c/${results.network ?? "testnet"}/${id}`); setOpen(false); }} style={{ width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "transparent", border: "none", color: "inherit", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: "var(--space-3)" }}>
+                <span style={{ fontSize: "var(--text-sm)" }}>{name ?? shortId(id)}</span>
+                <span className="mono muted" style={{ fontSize: "var(--text-xs)" }}>{shortId(id)}</span>
+              </button>
+            );
+          })}
+          {!loading && results?.kind === "not_found" && <p style={{ margin: 0, padding: "10px 12px", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>No match on testnet.</p>}
+          {!loading && results?.kind === "invalid" && <p style={{ margin: 0, padding: "10px 12px", color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>That doesn&apos;t look like a Registry name, contract ID or code fingerprint.</p>}
+          {!loading && results?.kind === "wasm" && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(value)} style={{ width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "transparent", border: "none", color: "inherit", cursor: "pointer" }}>
+              <span style={{ fontSize: "var(--text-sm)" }}>Code fingerprint found</span>
+              <span className="muted" style={{ fontSize: "var(--text-xs)", display: "block" }}>Press Enter to view details</span>
+            </button>
+          )}
+        </div>
+      )}
+      {shownError && <p style={{ color: "var(--color-danger)", fontSize: "var(--text-sm)", margin: 0 }}>{shownError}</p>}
       {examples && examples.length > 0 && (
         <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Try</span>
@@ -97,7 +158,7 @@ export function SearchBox({
             <button
               key={ex.q}
               type="button"
-              onClick={() => submit(ex.q)}
+              onClick={() => { setValue(ex.q); go(ex.q); }}
               style={{
                 padding: "6px 12px",
                 borderRadius: "var(--radius-pill)",
