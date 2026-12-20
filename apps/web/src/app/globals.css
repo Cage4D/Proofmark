@@ -175,3 +175,11 @@ input {
     background: oklch(0.14 0.012 255 / 0.96);
   }
 }
+
+.nav-mobile-toggle { display: none !important; }
+.nav-mobile { display: none; }
+@media (max-width: 720px) {
+  .nav-desktop { display: none !important; }
+  .nav-mobile-toggle { display: inline-flex !important; }
+  .nav-mobile { display: grid !important; }
+}
