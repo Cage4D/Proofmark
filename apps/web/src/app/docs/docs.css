@@ -1,0 +1,22 @@
+/* The side nav is drawn for the ice band; on black it takes the dark greys. */
+.docs { --ice-muted: var(--muted); --ice-ink: var(--text); display: grid; grid-template-columns: 260px minmax(0, 720px); gap: var(--space-16); align-items: start; padding-block: var(--space-16) var(--space-24); }
+.docs .pm-sidenav { position: sticky; top: var(--space-24); }
+.docs h1 { font-size: 44px; line-height: 1.08; font-weight: 400; letter-spacing: -.04em; }
+.docs section { display: grid; gap: var(--space-5); margin-top: var(--space-16); }
+.docs section > * { min-width: 0; }
+.docs h2 { font-size: 24px; font-weight: 400; letter-spacing: -.03em; }
+.docs section > p { color: var(--muted); }
+.docs section > p a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.docs code, .docs dt { font-family: var(--font-mono); font-size: 13.5px; color: var(--soft); }
+.docs-list { border-top: 1px solid var(--line); }
+.docs-list > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-1) var(--space-4); padding-block: 14px; border-bottom: 1px solid var(--line); }
+.docs-list dt { line-height: 24px; overflow-wrap: anywhere; }
+.docs-list dd { font-size: 15px; line-height: 24px; color: var(--muted); }
+.docs-list--api > div { grid-template-columns: minmax(0, 1fr); }
+.docs-steps { display: grid; gap: var(--space-3); padding-left: var(--space-5); list-style: decimal; color: var(--muted); }
+.docs-steps li::marker { color: var(--dim); }
+.docs-steps li { padding-left: var(--space-2); }
+@media (max-width: 900px) {
+  .docs { grid-template-columns: minmax(0, 1fr); padding-block: 40px 72px; }
+  .docs h1 { font-size: 34px; }
+}

@@ -37,6 +37,16 @@ components:
         minLength: 1
       description: Contract ID (C...) or 32-byte hex wasm hash.
   schemas:
+    DemoContract:
+      type: object
+      required: [contractId]
+      properties:
+        contractId:
+          type: string
+        name:
+          type: [string, 'null']
+        label:
+          type: [string, 'null']
     Network:
       type: string
       enum: [testnet, mainnet]
@@ -871,6 +881,17 @@ paths:
       tags: [demo]
       operationId: demoFund
       summary: Create/fund a demo testnet account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address:
+                  type: string
+                  description: Public address (G…) that already trusts Demo USDC.
       responses:
         '200':
           description: Demo account ready.
@@ -924,7 +945,23 @@ paths:
                         $ref: '#/components/schemas/Network'
                       contracts:
                         type: object
-                        additionalProperties: true
+                        required: [real, copycat, usdc]
+                        properties:
+                          real:
+                            $ref: '#/components/schemas/DemoContract'
+                          copycat:
+                            $ref: '#/components/schemas/DemoContract'
+                          usdc:
+                            $ref: '#/components/schemas/DemoContract'
+                      rpcUrl:
+                        type: string
+                      horizonUrl:
+                        type: string
+                      tokenCode:
+                        type: string
+                      tokenIssuer:
+                        type: string
+                        description: Demo USDC issuer. The browser needs it to add the trustline.
               example:
                 data:
                   network: testnet

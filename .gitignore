@@ -38,3 +38,6 @@ apps/api/prisma/dev.db
 # rust
 contracts/*/target/
 contracts/*/test_snapshots/
+
+# windows download markers
+*:Zone.Identifier

@@ -1,0 +1,174 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
+import type { Decision, GuardContract } from "@proofmark/shared";
+import { Button } from "./Button";
+import { VerdictPill } from "./VerdictPill";
+import { shortId } from "@/lib/format";
+import { isVerified } from "@/lib/verdict";
+
+export type GuardRow = Pick<GuardContract, "contractId" | "level" | "isBuiltIn"> & { name: string; reason?: string };
+
+export type GuardState =
+  | { status: "checking" }
+  | { status: "failed"; message: string }
+  | { status: "ready"; decision: Decision; summary: string; contracts: GuardRow[] };
+
+const countUnproven = (rows: GuardRow[]) => rows.filter((r) => r.level === "NONE").length;
+
+function ContractRow({ row, short }: { row: GuardRow; short?: boolean }) {
+  return (
+    <li className="pm-row guard-row">
+      <span className="pm-who">{row.name}<small title={row.contractId}>{shortId(row.contractId)}</small></span>
+      <VerdictPill verdict={row.level} short={short} />
+      {row.reason && <span className="guard-row__why">{row.reason}</span>}
+    </li>
+  );
+}
+
+function StopAlert({ decision, contracts }: { decision: Decision; contracts: GuardRow[] }) {
+  if (decision === "OK") return null;
+  if (decision === "BLOCK") {
+    return <div className="pm-alert alert-bad">This contract&apos;s code does not match its published source.</div>;
+  }
+  const unproven = contracts.filter((c) => c.level === "NONE");
+  return (
+    <div className="pm-alert">
+      {unproven.length === 1
+        ? `${unproven[0].name} isn't verified. Nobody has shown this code matches a published source.`
+        : `${unproven.length} contracts aren't verified. Nobody has shown their code matches a published source.`}
+    </div>
+  );
+}
+
+/** The before-you-sign check. Frameless: GuardModal puts it in a modal. */
+export function GuardDialog({ state, acknowledged = false, signing = false, safeRef, titleId, onAcknowledge, onSign, onCancel, onRetry }: {
+  state: GuardState;
+  acknowledged?: boolean;
+  signing?: boolean;
+  /** The button that gets focus first: never "Sign anyway". */
+  safeRef?: Ref<HTMLButtonElement>;
+  titleId?: string;
+  onAcknowledge?: (checked: boolean) => void;
+  onSign?: () => void;
+  onCancel?: () => void;
+  onRetry?: () => void;
+}) {
+  const ready = state.status === "ready" ? state : null;
+  // What matters first, built-in contracts last.
+  const contracts = ready ? [...ready.contracts].sort((a, b) => Number(a.isBuiltIn) - Number(b.isBuiltIn)) : [];
+  const unproven = countUnproven(contracts);
+  const stop = ready && ready.decision !== "OK";
+
+  return (
+    <div className="pm-dialog pm-dialog--float">
+      <h2 className="dialog-title" id={titleId}>Before you sign</h2>
+      <div className="dialog-scroll" data-lenis-prevent="" aria-live="polite">
+        {state.status === "checking" && (
+          <>
+            <p className="pm-dialog__lede">Checking the contracts in this transaction…</p>
+            <div aria-hidden="true">
+              {[0, 1, 2].map((i) => <div key={i} className="pm-row"><i className="sk sk--name" /><VerdictPill verdict="CHECKING" /></div>)}
+            </div>
+          </>
+        )}
+        {state.status === "failed" && <div className="pm-alert alert-plain">We couldn&apos;t check this transaction: {state.message}</div>}
+        {ready && (
+          <>
+            <p className="pm-dialog__lede">{ready.summary}</p>
+            <StopAlert decision={ready.decision} contracts={contracts} />
+            <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} />)}</ul>
+            {ready.decision === "WARN" && (
+              <label className="pm-check">
+                <input type="checkbox" checked={acknowledged} onChange={(e) => onAcknowledge?.(e.target.checked)} />
+                {unproven === 1 ? "I understand 1 contract here has no build proof." : `I understand ${unproven} contracts here have no build proof.`}
+              </label>
+            )}
+          </>
+        )}
+      </div>
+      <div className="pm-dialog__act">
+        {stop ? (
+          <>
+            <Button ref={safeRef} variant="accent" onClick={onCancel} disabled={signing}>Don&apos;t sign</Button>
+            {ready.decision === "WARN" && (
+              <Button variant="ghost" onClick={onSign} disabled={!acknowledged || signing}>{signing ? "Sending…" : "Sign anyway"}</Button>
+            )}
+          </>
+        ) : ready ? (
+          <>
+            <Button ref={safeRef} variant="primary" onClick={onSign} disabled={signing}>{signing ? "Sending…" : "Continue to sign"}</Button>
+            <Button variant="ghost" onClick={onCancel} disabled={signing}>Cancel</Button>
+          </>
+        ) : (
+          <>
+            {state.status === "failed" && <Button variant="outline" onClick={onRetry}>Try again</Button>}
+            <Button ref={safeRef} variant="ghost" onClick={onCancel}>Cancel</Button>
+          </>
+        )}
+      </div>
+      <Link className="dialog-how" href="/how">How Proofmark checks this</Link>
+    </div>
+  );
+}
+
+/** Modal wrapper: the page behind is inert, Tab stays inside, Escape is Don't sign or Cancel. */
+export function GuardModal({ signing, onCancel, state, ...rest }: Omit<Parameters<typeof GuardDialog>[0], "safeRef" | "titleId">) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const safe = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const el = dialog.current;
+    const trigger = document.activeElement as HTMLElement | null;
+    el?.showModal();
+    // React has already removed the dialog by now, so the browser won't hand focus back itself.
+    return () => { el?.close(); trigger?.focus(); };
+  }, []);
+  useEffect(() => safe.current?.focus(), [state.status]);
+
+  const cancel = () => { if (!signing) onCancel?.(); };
+
+  function keepTabInside(e: React.KeyboardEvent) {
+    if (e.key !== "Tab") return;
+    const stops = [...dialog.current!.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled)")];
+    const edge = e.shiftKey ? stops[0] : stops.at(-1);
+    if (document.activeElement !== edge) return;
+    e.preventDefault();
+    (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="guard-modal"
+      aria-labelledby={titleId}
+      onCancel={(e) => { e.preventDefault(); cancel(); }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) cancel(); }}
+      onKeyDown={keepTabInside}
+    >
+      <GuardDialog {...rest} state={state} signing={signing} onCancel={cancel} safeRef={safe} titleId={titleId} />
+    </dialog>
+  );
+}
+
+/** A still of the dialog for the home page. The whole card is one link to the demo, so it has no dead buttons. */
+export function GuardPreview({ summary, alert, contracts, actions }: {
+  summary: string;
+  alert?: string;
+  contracts: GuardRow[];
+  actions: ReactNode;
+}) {
+  const safe = contracts.every((c) => c.isBuiltIn || isVerified(c.level));
+  return (
+    <div className="pm-dialog guard-preview">
+      <h4>Before you sign</h4>
+      <p className="pm-dialog__lede">{summary}</p>
+      {alert && <div className="pm-alert">{alert}</div>}
+      <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} short />)}</ul>
+      <div className="pm-dialog__act" aria-hidden="true">{actions}</div>
+      <Link className="cover-link" href="/demo"><span className="sr-only">{safe ? "Try a verified deposit in the demo" : "Try the copycat deposit in the demo"}</span></Link>
+    </div>
+  );
+}

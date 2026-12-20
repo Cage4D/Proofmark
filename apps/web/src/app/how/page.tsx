@@ -1,77 +1,75 @@
+import "./how.css";
 import type { Metadata } from "next";
+import { DeepDive } from "@/components/DeepDive";
+import { VERDICTS, type VerdictState } from "@/lib/verdict";
 
 export const metadata: Metadata = {
-  title: "How we verify · Proofmark",
-  description: "What each Proofmark verification level means, and what it does not mean.",
+  title: "how we verify",
+  description: "What each Proofmark verdict proves, what it doesn't, and how we reach it.",
 };
 
-const LEVELS = [
+const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
   {
-    label: "Verified: rebuilt and matched",
-    proves: "The contract's on-chain code was rebuilt from its published source and the result matched byte for byte.",
-    limits: "It does not mean the code is safe, audited, or fit to use.",
+    state: "MATCHED",
+    proves: "We built the contract again from its published source and got exactly the code that is on Stellar.",
+    limits: "That the code is safe, audited or does what you want.",
   },
   {
-    label: "Verified: built by GitHub",
-    proves: "GitHub's signed build record (attestation) links this contract's code to a specific source repo and commit.",
-    limits: "It shows where the code was built, not that the code is safe.",
+    state: "ATTESTED",
+    proves: "GitHub signed a record that this exact code was built from a specific repo and commit, and we checked the signature.",
+    limits: "That we could rebuild it ourselves, or that the code is safe.",
   },
   {
-    label: "Built into Stellar",
-    proves: "The contract is a built-in Stellar contract (for example, the Stellar Asset Contract).",
-    limits: "Built-in does not mean an app built on top of it is safe.",
+    state: "BUILT_IN",
+    proves: "This is Stellar's built-in token contract. It has no custom code.",
+    limits: "That the token itself, or whoever issued it, can be trusted.",
   },
   {
-    label: "Not verified",
-    proves: "No build proof was found for this contract.",
-    limits: "It may be legitimate, but Proofmark cannot confirm its source matches the code on chain.",
+    state: "NONE",
+    proves: "We found no build proof for this code.",
+    limits: "That something is wrong. Most contracts can't prove their code yet, and honest ones look the same from here.",
   },
   {
-    label: "Does not match its source",
-    proves: "The published source does not produce the code running on chain.",
-    limits: "Do not treat the published source as the code you are signing.",
+    state: "MISMATCH",
+    proves: "The published source builds different code from what is on-chain.",
+    limits: "Why they differ. Treat the published source as if it were for another contract.",
   },
+];
+
+const NOTES: [string, string][] = [
+  ["Rebuild (SEP-58).", "The contract names its build image, its source archive and that archive's fingerprint. We run the same build in an allowed Stellar image with @colibri/build-verification and compare the result with the code on-chain."],
+  ["GitHub record (SEP-55).", "The standard asks a verifier to read the record. We also check GitHub's signature on it and that it was made by a workflow in the same repo."],
+  ["Verified is not audited.", "A match tells you which source you are trusting. It doesn't tell you the source is good."],
+  ["Registry names.", "Names that start with unverified/ haven't been reviewed by the Stellar Registry. That is about the name, not the code, so a contract can have an unreviewed name and a verified build."],
 ];
 
 export default function HowPage() {
   return (
-    <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "var(--space-10) var(--space-6)" }}>
-      <div style={{ maxWidth: 760, display: "grid", gap: "var(--space-8)" }}>
-        <div style={{ display: "grid", gap: "var(--space-3)" }}>
-          <p style={{ color: "var(--color-accent)", fontSize: "var(--text-sm)", letterSpacing: "var(--tracking-wide)", textTransform: "uppercase", margin: 0 }}>How we verify</p>
-          <h1 style={{ fontSize: "var(--text-2xl)", margin: 0 }}>What a Proofmark check means</h1>
-          <p style={{ color: "var(--color-text-muted)", margin: 0, maxWidth: "42rem" }}>
-            Proofmark checks whether a contract&apos;s on-chain code matches its published source. A verified result is about code origin, not safety.
-          </p>
-        </div>
+    <main className="pm-ice how">
+      <div className="wrap">
+        <h1 className="pm-heading">
+          How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes the result to Stellar.</em>
+        </h1>
+        <DeepDive />
 
-        <section style={{ display: "grid", gap: "var(--space-4)" }}>
-          <h2 style={{ margin: 0, fontSize: "var(--text-lg)" }}>Verification levels</h2>
-          <div style={{ display: "grid", gap: "var(--space-3)" }}>
-            {LEVELS.map((l) => (
-              <div key={l.label} className="card" style={{ padding: "var(--space-5)", display: "grid", gap: "var(--space-2)" }}>
-                <p style={{ margin: 0, fontSize: "var(--text-base)", color: "var(--color-text)" }}>{l.label}</p>
-                <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}><span style={{ color: "var(--color-text)" }}>What it shows:</span> {l.proves}</p>
-                <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}><span style={{ color: "var(--color-text)" }}>What it does not show:</span> {l.limits}</p>
+        <section className="how-section">
+          <h2 className="pm-heading">What each verdict means. <em>And what it doesn&apos;t.</em></h2>
+          <div className="levels">
+            <div className="level level--head" aria-hidden="true"><span>Verdict</span><span>What it proves</span><span>What it doesn&apos;t prove</span></div>
+            {LEVELS.map(({ state, proves, limits }) => (
+              <div key={state} className="level">
+                <h3>{VERDICTS[state].full}</h3>
+                <p><span className="level-label">What it proves</span>{proves}</p>
+                <p><span className="level-label">What it doesn&apos;t prove</span>{limits}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section style={{ display: "grid", gap: "var(--space-3)" }}>
-          <h2 style={{ margin: 0, fontSize: "var(--text-lg)" }}>How the checks work</h2>
-          <div className="card" style={{ padding: "var(--space-5)", display: "grid", gap: "var(--space-3)", fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            <p style={{ margin: 0 }}><span style={{ color: "var(--color-text)" }}>Source rebuild (SEP-58).</span> We rebuild the contract from the published source using a known build setup, then compare the rebuilt WASM hash to the hash on chain.</p>
-            <p style={{ margin: 0 }}><span style={{ color: "var(--color-text)" }}>GitHub build record (SEP-55).</span> We read the signed GitHub attestation that links the built WASM to a source repository and commit, and we check the GitHub signature.</p>
-            <p style={{ margin: 0 }}><span style={{ color: "var(--color-text)" }}>Verifiers.</span> Proofmark runs its own rebuild checks (via <code className="mono">@colibri/build-verification</code>) and also reads Stellar Expert verification status when available.</p>
-          </div>
-        </section>
-
-        <section style={{ display: "grid", gap: "var(--space-3)" }}>
-          <h2 style={{ margin: 0, fontSize: "var(--text-lg)" }}>Limits</h2>
-          <div className="card" style={{ padding: "var(--space-5)", display: "grid", gap: "var(--space-3)", fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            <p style={{ margin: 0 }}><span style={{ color: "var(--color-text)" }}>Verified is not audited.</span> A match means the source produced the on-chain code. It does not mean the code is safe.</p>
-            <p style={{ margin: 0 }}><span style={{ color: "var(--color-text)" }}>Registry names.</span> Names that start with <code className="mono">unverified/</code> have not been reviewed by the Registry. The name is not a claim of ownership or safety.</p>
+        <section className="how-section">
+          <h2 className="pm-heading">The details.</h2>
+          <div className="how-notes">
+            {NOTES.map(([title, text]) => <p key={title}><b>{title}</b> {text}</p>)}
           </div>
         </section>
       </div>

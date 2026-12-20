@@ -233,6 +233,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DemoContract: {
+            contractId: string;
+            name?: string | null;
+            label?: string | null;
+        };
         /** @enum {string} */
         Network: "testnet" | "mainnet";
         /** @enum {string} */
@@ -797,7 +802,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Public address (G…) that already trusts Demo USDC. */
+                    address: string;
+                };
+            };
+        };
         responses: {
             /** @description Demo account ready. */
             200: {
@@ -877,8 +889,15 @@ export interface operations {
                         data: {
                             network: components["schemas"]["Network"];
                             contracts: {
-                                [key: string]: unknown;
+                                real: components["schemas"]["DemoContract"];
+                                copycat: components["schemas"]["DemoContract"];
+                                usdc: components["schemas"]["DemoContract"];
                             };
+                            rpcUrl?: string;
+                            horizonUrl?: string;
+                            tokenCode?: string;
+                            /** @description Demo USDC issuer. The browser needs it to add the trustline. */
+                            tokenIssuer?: string;
                         };
                     };
                 };

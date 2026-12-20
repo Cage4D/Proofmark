@@ -1,57 +1,41 @@
-import type { Metadata } from "next";
-import { DM_Sans, DM_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
-import { LenisProvider } from "@/components/LenisProvider";
+import { SkipLink } from "@/components/SkipLink";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { Toaster } from "@/components/Toast";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const dmMono = DM_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-mono",
-  display: "swap",
-});
+const description =
+  "Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.";
 
 export const metadata: Metadata = {
-  title: "Proofmark",
-  description:
-    "See whether a Stellar contract's code matches its published source before you sign.",
-  openGraph: {
-    title: "Proofmark",
-    description:
-      "See whether a Stellar contract's code matches its published source before you sign.",
-    type: "website",
-  },
-  twitter: {
-    card: "summary",
-    title: "Proofmark",
-    description:
-      "See whether a Stellar contract's code matches its published source before you sign.",
-  },
+  title: { default: "Proofmark: know what you're signing", template: "Proofmark: %s" },
+  description,
+  openGraph: { title: "Proofmark", description, type: "website" },
+  twitter: { card: "summary", title: "Proofmark", description },
 };
+
+export const viewport: Viewport = { colorScheme: "dark" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`}>
-      <body>
+    <html lang="en" data-theme="dark">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      </head>
+      <body className="pm-root">
         <Providers>
-          <LenisProvider>
-            <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-              <Nav />
-              <KeyboardShortcuts />
-              <div style={{ flex: 1 }}>{children}</div>
-              <Footer />
-            </div>
-          </LenisProvider>
+          <SkipLink />
+          <Nav />
+          <KeyboardShortcuts />
+          <SmoothScroll />
+          <div id="content" tabIndex={-1}>{children}</div>
+          <Footer />
+          <Toaster />
         </Providers>
       </body>
     </html>

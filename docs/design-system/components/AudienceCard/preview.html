@@ -1,0 +1,8 @@
+<!-- @dsCard group="Product" height=330 subtitle="Pixel-dot icon cards" -->
+<div class="pm-root" style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)">
+ <div class="pm-aud"><canvas data-icon="person"></canvas><h3>People signing</h3><p>See whether a contract runs its published source before you approve anything.</p></div>
+ <div class="pm-aud"><canvas data-icon="wallet"></canvas><h3>Wallets</h3><p>Run the Guard in your confirm screen and stop unproven contracts by default.</p></div>
+ <div class="pm-aud"><canvas data-icon="code"></canvas><h3>App teams</h3><p>Publish with build proof and show the badge.</p></div>
+ <div class="pm-aud"><canvas data-icon="eye"></canvas><h3>Explorers</h3><p>Show the same plain verdict next to every contract page.</p></div></div>
+<script>const I={person:["...###...","..#####..","..#####..","...###...",".........",".#######.","#########","#########","#########"],wallet:[".........","########.","#.......#","#....####","#....#.##","#....####","#.......#","#########","........."],code:[".........","..#...#..",".#.....#.","#...#...#","#..#....#","#.#.....#",".#.....#.","..#...#..","........."],eye:[".........","...###...",".#######.","##.###.##","#..#.#..#","##.###.##",".#######.","...###...","........."]};
+document.querySelectorAll('canvas[data-icon]').forEach(cv=>{const p=I[cv.dataset.icon],S=54;cv.width=S*2;cv.height=S*2;const c=cv.getContext('2d');c.scale(2,2);const g=S/9;p.forEach((r,y)=>[...r].forEach((ch,x)=>{c.fillStyle=ch=='#'?'#1ACFDF':'rgba(255,255,255,.08)';c.beginPath();c.arc(x*g+g/2,y*g+g/2,ch=='#'?g*.38:g*.16,0,6.283);c.fill()}))});</script>

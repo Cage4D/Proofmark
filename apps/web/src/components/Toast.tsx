@@ -1,18 +1,23 @@
-import { CheckCircle, WarningCircle, Info } from "@phosphor-icons/react";
+"use client";
 
-export function Toast({ message, tone = "info", txHash }: { message: string; tone?: "success" | "error" | "info"; txHash?: string }) {
-  const map = {
-    success: { icon: CheckCircle, color: "var(--color-verified)" },
-    error: { icon: WarningCircle, color: "var(--color-danger)" },
-    info: { icon: Info, color: "var(--color-info)" },
-  } as const;
-  const c = map[tone];
-  const Icon = c.icon;
+import { Toaster as Sonner, toast } from "sonner";
+import { shortId } from "@/lib/format";
+import { txUrl } from "@/lib/links";
+
+export function Toast({ message, txHash }: { message: string; txHash?: string }) {
   return (
-    <div role="status" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-3)", padding: "12px 16px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border-strong)", background: "var(--color-surface-raised)", color: "var(--color-text)", fontSize: "var(--text-sm)" }}>
-      <Icon size={18} weight="fill" color={c.color} aria-hidden="true" />
-      <span>{message}</span>
-      {txHash && <span className="mono muted">{txHash.slice(0, 8)}…</span>}
+    <div className="pm-toast">
+      {message}
+      {txHash && (
+        <a href={txUrl(txHash)} target="_blank" rel="noreferrer" aria-label="View transaction on Stellar Expert">
+          {shortId(txHash)} ↗
+        </a>
+      )}
     </div>
   );
 }
+
+export const notify = (message: string, txHash?: string) =>
+  toast.custom(() => <Toast message={message} txHash={txHash} />);
+
+export const Toaster = () => <Sonner position="bottom-center" duration={4000} theme="dark" />;

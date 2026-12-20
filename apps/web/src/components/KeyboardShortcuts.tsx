@@ -1,35 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useFocusSearch } from "@/lib/useFocusSearch";
 
-function isTypingTarget(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName?.toLowerCase();
-  return tag === "input" || tag === "textarea" || tag === "select" || el.isContentEditable;
-}
-
+/** "/" focuses search from anywhere, except while typing or while a dialog is open. */
 export function KeyboardShortcuts() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const focusSearch = useFocusSearch();
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (isTypingTarget(e.target)) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
       e.preventDefault();
-      if (pathname === "/") {
-        const el = document.getElementById("site-search") as HTMLInputElement | null;
-        el?.focus();
-        el?.scrollIntoView({ block: "center" });
-        return;
-      }
-      router.push("/?focus=search");
+      focusSearch();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pathname, router]);
+  }, [focusSearch]);
 
   return null;
 }
