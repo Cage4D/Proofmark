@@ -21,7 +21,7 @@ Anyone about to use a Stellar app can see, before signing, whether the contract'
 
 - **API:** NestJS + Prisma + PostgreSQL + Zod, Node 22.12+.
 - **Web:** Next.js + React + TypeScript, GSAP (`@gsap/react`) + Lenis.
-- **Stellar:** `@stellar/stellar-sdk` 17.4.0, Stellar CLI 30.0.1, Soroban SDK 30.0.0 (Protocol 30), testnet.
+- **Stellar:** `@stellar/stellar-sdk` 14.6.1, Stellar CLI 30.1.0 (digest-pinned `docker.io/stellar/stellar-cli` image for rebuilds), Soroban SDK 30.1.0 (Protocol 30), testnet.
 - **Override:** Rust Soroban contracts in `contracts/` because the event requires something on Stellar. Rebuilds (Docker) run in GitHub Actions (`rebuild.yml`), not on the API host.
 - **Layout:**
   - `apps/api`

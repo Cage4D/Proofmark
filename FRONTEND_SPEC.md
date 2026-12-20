@@ -192,7 +192,7 @@ Top nav: logo (home), Search (focuses the search box), **Try the demo**, Docs (P
   - that we also check the GitHub signature;
   - that verified does not mean safe or audited;
   - that "unverified/" Registry names are about the name;
-  - which verifiers we read (our rebuild via `@colibri/build-verification`; Stellar Expert if shipped).
+  - which verifiers we read (our own SEP-58 rebuild runner in the pinned Stellar CLI image; GitHub build attestations; Stellar Expert as a signal).
 - **States:** static.
 
 ### 5.8 Code fingerprint `/w/[network]/[hash]` (P1)

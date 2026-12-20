@@ -21,7 +21,7 @@ The strongest objection (other verifiers exist) is answered inside the product: 
 
 - API: TypeScript, NestJS, PostgreSQL with Prisma, Zod (shared with the frontend). Node 22.12+.
 - Stellar: `@stellar/stellar-sdk` 17.4.0 (RPC + XDR), Soroban Rust SDK 30.0.0, Stellar CLI 30.0.1, testnet RPC.
-- Verification: `@colibri/build-verification` (strict SEP-58 rebuild in a pinned Docker image) run inside a GitHub Actions workflow; `sigstore` (npm) to verify GitHub attestation signatures.
+- Verification: our own strict SEP-58 rebuild runner (`scripts/rebuild.ts`) running the pinned `docker.io/stellar/stellar-cli` image, in GitHub Actions (`rebuild.yml`) or locally with Docker (`pnpm worker:rebuild`); `sigstore` (npm) to verify GitHub attestation signatures when available.
 - **Override and why:** the hackathon requires something running on Stellar, so the repo adds Soroban contracts in Rust (`contracts/`). Rebuilds need Docker, so they run in GitHub Actions instead of on the API host.
 
 ### Repo layout
@@ -224,7 +224,7 @@ All routes under `/v1`. Success: `{ "data": ..., "meta"?: ... }`. Error: `{ "err
 - RPC calls: 8 s timeout, 2 retries with backoff; on failure return 503 `RPC_UNAVAILABLE` ("Stellar testnet isn't answering right now. Try again in a minute.").
 - GitHub API: use `GITHUB_TOKEN`; on 403 rate limit mark the SEP-55 check `ERROR` with "GitHub is rate-limiting us. We'll retry." and retry after reset.
 - Rebuild timeout: 15 min. Late callbacks for a finished check are ignored.
-- Image allowlist: only `docker.io/stellar/stellar-cli@sha256:…` (colibri's `OfficialStellarImagePolicy`). Others → `FAILED`, reason "Build image is not on the allowlist."
+- Image allowlist: only digest-pinned `docker.io/stellar/stellar-cli@sha256:…` (single-architecture manifest, checked against the registry). Others → `ERROR`, reason `multi_arch_image` / `invalid_image_ref`.
 
 ## 7. Integrations
 
@@ -247,17 +247,17 @@ All routes under `/v1`. Success: `{ "data": ..., "meta"?: ... }`. Error: `{ "err
 
 ### SEP-58 rebuild
 
-- Runner: `.github/workflows/rebuild.yml` in the Proofmark repo, `workflow_dispatch` inputs `{ checkId, network, wasmHash, contractId }`. The API dispatches it with `POST /repos/{REBUILD_REPO}/actions/workflows/rebuild.yml/dispatches`.
-- The job runs `@colibri/build-verification` (Deno) in strict SEP-58 mode against the contract ID, then POSTs `RebuildResult` `{ checkId, status: "PASSED" | "FAILED" | "ERROR", originalHash, rebuiltHash?, image, sourceSha256, sourceUri, runUrl, log? (last 200 lines) }` with the HMAC header.
-- Local dev: `pnpm worker:rebuild --check <id>` runs the same CLI against local Docker and calls the same callback.
+- Runner: `.github/workflows/rebuild.yml` in the Proofmark repo, `workflow_dispatch` inputs `{ checkId, network, wasmHash }`. The API dispatches it with `POST /repos/{REBUILD_REPO}/actions/workflows/rebuild.yml/dispatches`.
+- The job runs `scripts/rebuild.ts`: fetch the Wasm from RPC by hash, parse `contractmetav0` (SEP-58 fields), require a single-architecture digest-pinned `docker.io/stellar/stellar-cli` image, download `source_uri` and check `source_sha256`, extract the archive's single top-level directory, resolve the image's toolchain, replay `bldarg` + `bldopt` + every recorded `--meta` field in the image, and compare the rebuilt Wasm SHA-256 with the on-chain hash. It then POSTs `RebuildResult` `{ checkId, status: "PASSED" | "FAILED" | "ERROR", originalHash, rebuiltHash?, image, sourceSha256, sourceUri, runUrl, log? (last 200 lines) }` with the HMAC header.
+- Local dev: `pnpm worker:rebuild --check <id>` runs the same runner against local Docker and calls the same callback. `pnpm rebuild:verify -- --wasm-hash <hex>` runs it standalone.
 
 ### Producing proof for our own contracts (`release-orbit-vault.yml`)
 
-1. `git archive` the contract source to `source.tar.gz`; compute `source_sha256`; upload it as a release asset (`source_uri`).
-2. Build inside the pinned image `docker.io/stellar/stellar-cli@sha256:<digest>` with `stellar contract build` and `--meta` entries for `source_repo`, `home_domain`, `bldimg`, `source_sha256`, `source_uri`, recorded as `bldopt` so a rebuild reproduces them exactly.
+1. `git archive HEAD:contracts/orbit-vault` to `source.tar.gz` (top-level dir `orbit-vault/`); compute `source_sha256`; upload it as a release asset (`source_uri`).
+2. Build inside the pinned image `docker.io/stellar/stellar-cli:30.1.0@sha256:<single-arch digest>` from the extracted archive mounted at `/source` with `stellar contract build --locked` and `--meta` entries for `source_repo`, `bldimg`, `source_sha256`, `source_uri` and `bldopt=--locked` (the CLI records only the entries it is given, so `bldopt` is passed explicitly).
 3. `actions/attest-build-provenance` on the Wasm (permissions `id-token`, `contents`, `attestations`: write).
 4. Deploy to testnet and publish to the Registry with `stellar-registry-cli`.
-5. Day-1 spike: this contract must pass colibri's strict verify locally before anything else is built.
+5. The workflow downloads the published archive and verifies its `source_sha256` (it does not re-archive), so the rebuilt hash is reproducible from the same bytes on any machine.
 
 ### Stellar Registry
 
@@ -371,7 +371,7 @@ Commands (root `package.json`, pnpm workspaces):
 
 ### P0
 
-- [ ] Spike 1: orbit-vault built with SEP-58 metadata passes colibri strict verify locally.
+- [x] Spike 1: orbit-vault built with SEP-58 metadata passes a strict SEP-58 rebuild locally.
 - [ ] Spike 2: GitHub attestation for that Wasm fetched and signature-verified in Node.
 - [ ] Spike 3: Registry testnet contract ID and lookup function names confirmed.
 - [ ] Spike 4: `simulateTransaction` of a vault deposit lists the vault's code hash and the token instance in the footprint.
