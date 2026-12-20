@@ -141,6 +141,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 - 20 Dec: nothing on the page may **trap scrolling**. Only a panel that really scrolls by itself (the Guard's list) gets `data-lenis-prevent`.
 - 20 Dec: the highlighted heading's lines must **not overlap**; leave a small gap between the highlight bars.
 - 20 Dec: the code hand keeps its **original outline**, with its fingers completed. It is traced from Cage's finished picture (`art/hands-finished.jpg`, made with Gemini from the original). Don't replace the hand or change its shape. The approved still keeps the old cut.
+- 20 Dec: **no badge above the hero headline**. The "Checks contracts on Stellar testnet…" pill read as AI-made; the hero starts at the h1. The approved still keeps it. Don't add eyebrow pills elsewhere.
 
 ## 11. Skills, in order
 

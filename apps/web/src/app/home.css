@@ -3,7 +3,6 @@
 
 /* 1 Hero */
 .hero { padding-top: var(--space-24); overflow: hidden; }
-.hero .pm-status { margin-bottom: 28px; }
 .hero h1 { max-width: 900px; }
 .hero .pm-sub { margin-top: var(--space-6); }
 .hero-search { margin-top: var(--space-10); }
@@ -82,7 +81,6 @@
   .ctas .pm-cli { justify-content: center; }
   .pm-lede { font-size: 17px; }
   .hero { padding-top: 56px; }
-  .hero .pm-status { font-size: 12px; }
   .hero .pm-sub { margin-top: var(--space-4); font-size: 17px; }
   .hero-search { margin-top: 28px; }
   .strip { display: flex; align-items: flex-start; gap: 14px; height: auto; margin-top: 56px; padding-bottom: var(--space-6); overflow-x: auto; scroll-snap-type: x mandatory; }

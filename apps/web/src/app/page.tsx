@@ -22,7 +22,6 @@ export default function Home() {
     <main>
       <section className="hero pm-grid">
         <div className="wrap">
-          <p className="pm-status">Checks contracts on Stellar testnet, with proof recorded on-chain</p>
           <h1 className="pm-display-xl">Know what you&apos;re signing.</h1>
           <p className="pm-sub">
             Anyone about to use a Stellar app can see, before signing, whether the contract&apos;s code matches its published source.
