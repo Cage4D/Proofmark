@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
 import { ContractPageClient } from "./ContractPageClient";
+import { shortId } from "@/lib/format";
 
 type Props = { params: Promise<{ network: string; contractId: string }> };
 
-function shortId(id: string) {
-  if (id.length <= 14) return id;
-  return `${id.slice(0, 8)}…${id.slice(-6)}`;
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { contractId } = await params;
-  return {
-    title: `Proofmark: ${shortId(contractId)}`,
-    description: "Verification verdict and proof for a Stellar contract.",
-  };
+  return { title: shortId(contractId), description: "Whether this Stellar contract's code matches its published source, with the proof." };
 }
 
-export default function ContractPage() {
-  return <ContractPageClient />;
+export default async function ContractPage({ params }: Props) {
+  return <ContractPageClient {...await params} />;
 }

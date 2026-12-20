@@ -120,6 +120,14 @@ a.pm-li__tx:hover { color: var(--text); }
 .pm-ice :focus-visible { outline-color: var(--ice-ink); }
 .pm-sidenav a:hover { color: var(--ice-ink); }
 
+/* Full-page messages: not found, failed to load */
+.message-page { padding-block: var(--space-24); }
+.message h1, .message h2 { max-width: 760px; font-size: 44px; line-height: 1.08; font-weight: 400; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.message h2 { font-size: 24px; letter-spacing: -.03em; }
+.message p { max-width: 560px; margin-top: var(--space-3); font-size: 17px; color: var(--muted); }
+.message > .pm-btn { margin-top: var(--space-8); }
+.message-search { margin-top: var(--space-8); }
+
 /* Canvas art */
 .hands { width: 100%; }
 .hands--both { aspect-ratio: 2080 / 798; }
@@ -152,6 +160,8 @@ a.pm-li__tx:hover { color: var(--text); }
   .pm-dialog { padding: 18px; }
   .pm-box pre { font-size: 12.5px; }
   .pm-term { font-size: 11.5px; padding: 14px; }
+  .message-page { padding-block: 56px; }
+  .message h1 { font-size: 34px; }
   .pm-board { padding: 14px; }
   .steps { grid-template-columns: 1fr; gap: var(--space-4); }
   .hashes { grid-template-columns: 1fr; }
@@ -190,3 +200,9 @@ a.pm-li__tx:hover { color: var(--text); }
 .specimen-ice { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-8); }
 .audience { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
 @media (max-width: 900px) { .audience { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 404: the code hand alone */
+.lost { padding-block: 56px var(--space-24); }
+.lost .hands { width: min(720px, 100%); }
+.lost .message { margin-top: calc(-1 * var(--space-10)); }
+.message > .pm-net { margin-top: var(--space-6); }
