@@ -18,8 +18,8 @@ export function Nav() {
   }
 
   return (
-    <header style={{ borderBottom: "1px solid var(--color-border)", background: "var(--color-bg)" }}>
-      <div style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "16px var(--space-6)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap" }}>
+    <header className="site-header">
+      <div style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "14px var(--space-6)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap" }}>
         <Link href="/" style={{ color: "var(--color-text)", textDecoration: "none", fontSize: "var(--text-md)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-tight)" }}>
           Proofmark
         </Link>
