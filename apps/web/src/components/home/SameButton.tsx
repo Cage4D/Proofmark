@@ -1,6 +1,6 @@
 import { ButtonStill } from "../Button";
-import { GuardPreview, type GuardRow } from "../GuardDialog";
-import { VerdictBlock } from "../VerdictBlock";
+import type { GuardRow } from "../GuardDialog";
+import { DuelSide } from "./DuelSide";
 
 const usdc: GuardRow = { contractId: "CBIE…USDC", name: "USDC", level: "BUILT_IN", isBuiltIn: true };
 const token: GuardRow = { contractId: "CDMN…T0KN", name: "orbit-token", level: "ATTESTED", isBuiltIn: false };
@@ -19,24 +19,25 @@ export function SameButton() {
       </div>
       <div className="duel-sides">
         <div className="wrap">
-          <div className="side">
-            <VerdictBlock name="Orbit Vault (copycat, for the demo)" verdict="NONE" />
-            <GuardPreview
-              summary="Deposit 10 USDC touches 3 contracts. One has no build proof."
-              contracts={[copycat, usdc, token]}
-              actions={<><ButtonStill variant="accent">Don&apos;t sign</ButtonStill><ButtonStill variant="ghost">Sign anyway</ButtonStill></>}
-            />
-            <p className="side-note">Not signed. Nothing left your account.</p>
-          </div>
-          <div className="side">
-            <VerdictBlock name="Orbit Vault" verdict="MATCHED" />
-            <GuardPreview
-              summary="Deposit 10 USDC touches 3 contracts. All of them match their published source."
-              contracts={[vault, usdc, token]}
-              actions={<><ButtonStill variant="primary">Continue to sign</ButtonStill><ButtonStill variant="ghost">Cancel</ButtonStill></>}
-            />
-            <p className="side-note">Deposited 10 USDC. Transaction 4b9e…c21f on testnet.</p>
-          </div>
+          <DuelSide
+            turn={0}
+            name="Orbit Vault (copycat, for the demo)"
+            verdict="NONE"
+            summary="Deposit 10 USDC touches 3 contracts. One has no build proof."
+            alert="Orbit Vault (copycat) isn't verified. Nobody has shown this code matches a published source."
+            contracts={[copycat, usdc, token]}
+            actions={<><ButtonStill variant="accent">Don&apos;t sign</ButtonStill><ButtonStill variant="ghost">Sign anyway</ButtonStill></>}
+            note="Not signed. Nothing left your account."
+          />
+          <DuelSide
+            turn={1}
+            name="Orbit Vault"
+            verdict="MATCHED"
+            summary="Deposit 10 USDC touches 3 contracts. All of them match their published source."
+            contracts={[vault, usdc, token]}
+            actions={<><ButtonStill variant="primary">Continue to sign</ButtonStill><ButtonStill variant="ghost">Cancel</ButtonStill></>}
+            note="Deposited 10 USDC. Transaction 4b9e…c21f on testnet."
+          />
         </div>
       </div>
     </section>

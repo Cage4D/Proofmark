@@ -17,11 +17,11 @@ export type GuardState =
 
 const countUnproven = (rows: GuardRow[]) => rows.filter((r) => r.level === "NONE").length;
 
-function ContractRow({ row, short }: { row: GuardRow; short?: boolean }) {
+function ContractRow({ row, short, checking }: { row: GuardRow; short?: boolean; checking?: boolean }) {
   return (
     <li className="pm-row guard-row">
       <span className="pm-who">{row.name}<small title={row.contractId}>{shortId(row.contractId)}</small></span>
-      <VerdictPill verdict={row.level} short={short} />
+      <VerdictPill verdict={checking ? "CHECKING" : row.level} short={short} />
       {row.reason && <span className="guard-row__why">{row.reason}</span>}
     </li>
   );
@@ -154,13 +154,25 @@ export function GuardModal({ signing, onCancel, state, ...rest }: Omit<Parameter
 }
 
 /** A still of the dialog for the home page. The whole card is one link to the demo, so it has no dead buttons. */
-export function GuardPreview({ summary, contracts, actions }: { summary: string; contracts: GuardRow[]; actions: ReactNode }) {
+export function GuardPreview({ summary, alert, contracts, checked = contracts.length, done = true, actions }: {
+  summary: string;
+  alert?: string;
+  contracts: GuardRow[];
+  /** How many contracts already show their verdict. */
+  checked?: number;
+  done?: boolean;
+  actions: ReactNode;
+}) {
   const safe = contracts.every((c) => c.isBuiltIn || isVerified(c.level));
   return (
     <div className="pm-dialog guard-preview">
       <h4>Before you sign</h4>
-      <p className="pm-dialog__lede">{summary}</p>
-      <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} short />)}</ul>
+      <div className="preview-lede" data-done={done}>
+        <p className="pm-dialog__lede" aria-hidden="true">Checking the contracts in this transaction…</p>
+        <p className="pm-dialog__lede">{summary}</p>
+      </div>
+      {alert && <div className="pm-alert">{alert}</div>}
+      <ul>{contracts.map((c, i) => <ContractRow key={c.contractId} row={c} short checking={i >= checked} />)}</ul>
       <div className="pm-dialog__act" aria-hidden="true">{actions}</div>
       <Link className="cover-link" href="/demo"><span className="sr-only">{safe ? "Try a verified deposit in the demo" : "Try the copycat deposit in the demo"}</span></Link>
     </div>
