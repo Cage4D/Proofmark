@@ -90,7 +90,7 @@ Golden path start: the example chips and **Try the before-you-sign check** in th
 
 | Asset | Medium | Source | Licence | Size | Status |
 |---|---|---|---|---|---|
-| ASCII hands | Text characters on canvas, generated from a brightness grid | Person's hand: user's image `art/hands-source.jpg`. Code hand: user's image `art/hands-left-reference.jpg`. Both after Michelangelo's *Creation of Adam* (public domain) | **Confirm both source images are ours to use.** If either came from the web, regenerate with the prompt below. | 260 × 57 character grid, full width | Done (still) |
+| ASCII hands | Text characters on canvas, generated from a brightness grid | User's image `art/hands-source.jpg` (code hand's fingertips finished by eye from `art/hands-left-reference.jpg`), after Michelangelo's *Creation of Adam* (public domain) | **Confirm the source image is ours to use.** If it came from the web, regenerate with the prompt below. | 260 × 57 character grid, full width | Done (still) |
 | Dotted seal | Halftone dots on canvas, code-drawn | Original | Ours | 600px tall | Done (still); stand-in for the 3D version |
 | Pixel icons | 9 × 9 dot grids | Original | Ours | 54px | Done |
 | Product UI | HTML | Ours | Ours | — | Done |
@@ -140,7 +140,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 - 20 Dec: "Same button. Different code." shows its **results already loaded**, never "Checking…" on scroll. Moment 2 is dropped.
 - 20 Dec: nothing on the page may **trap scrolling**. Only a panel that really scrolls by itself (the Guard's list) gets `data-lenis-prevent`.
 - 20 Dec: the highlighted heading's lines must **not overlap**; leave a small gap between the highlight bars.
-- 20 Dec: the code hand must look **complete**, like the person's hand. It is now traced from Cage's reference of Adam's hand (`art/hands-left-reference.jpg`): wrist, thumb, pointing finger and the shaded fingers behind. The approved still keeps the old, cut-off hand.
+- 20 Dec: the code hand keeps its **original outline**; only its fingers are completed, using Cage's picture (`art/hands-left-reference.jpg`) as the guide for the thumb, the two shaded fingers and the pointing finger. Don't replace the hand or change its shape. The approved still keeps the old cut.
 
 ## 11. Skills, in order
 
