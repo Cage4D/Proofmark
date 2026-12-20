@@ -17,3 +17,13 @@ These rules override default habits for this repo.
 - Ask explicit questions before making any decision that is not already dictated by the specs (`CLAUDE.md`, `BACKEND_SPEC.md`, `FRONTEND_SPEC.md`, `openapi/openapi.yaml`).
 - Follow `CLAUDE.md` (golden path, stack, product rules, cut list). Read the relevant spec section before building each endpoint or screen.
 - `.phases/` is local-only planning material (gitignored); do not treat it as product code.
+
+## 4) Backend (NestJS)
+- Backend lives in `apps/api` (NestJS, TypeScript, Node 22.12+). Use pnpm workspace; shared types/schemas come from `packages/shared` (Zod) — no duplicate DTO schemas.
+- **`openapi/openapi.yaml` is the source of truth** for the API contract (hand-maintained). Validate request/response data with shared Zod schemas; do not use class-validator/Swagger-generated spec as the contract source.
+- Follow `BACKEND_SPEC.md` and `CLAUDE.md`. Read the relevant spec section before building each endpoint/module.
+- Structure by domain module (`health`, `lookup`, `contracts`, `verification`, `guard`, `demo`, `activity`, `wasm/badge` as needed), with thin controllers and services holding logic.
+- Use PostgreSQL + Prisma (`docker-compose.yml` for local dev). No fake in-handler data; use real DB/Stellar/RPC flows. Seed only for local/dev setup.
+- Rebuild verification is async via GitHub Actions workflow + internal callback (per spec); no Redis/BullMQ for MVP.
+- Errors use the spec error shape (`{ error: { code, message, details? } }`) and correct HTTP status codes.
+- Add tests for verification/parsing/guard logic and critical endpoint behavior; keep code small and explicit.
