@@ -1,6 +1,6 @@
 export function ProofGraphic() {
   return (
-    <svg viewBox="0 0 520 420" role="img" aria-label="Illustration of a contract being checked and verified" style={{ width: "100%", height: "auto", display: "block" }}>
+    <svg viewBox="0 0 530 420" role="img" aria-label="Illustration of a contract being checked and verified" style={{ width: "100%", height: "auto", display: "block" }}>
       <defs>
         <linearGradient id="lineFade" x1="0" x2="1">
           <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0" />
@@ -47,21 +47,21 @@ export function ProofGraphic() {
       </g>
 
       <g data-graphic="verdict">
-        <rect x="352" y="118" width="150" height="132" rx="18" fill="var(--color-surface-raised)" stroke="var(--color-border-strong)" />
-        <rect x="352" y="118" width="150" height="132" rx="18" fill="transparent" stroke="oklch(0.76 0.16 155 / 0.25)" />
-        <text x="372" y="150" fill="var(--color-text-muted)" fontSize="10" fontFamily="var(--font-sans-stack)" letterSpacing="1">VERDICT</text>
-        <circle cx="388" cy="184" r="16" fill="oklch(0.76 0.16 155 / 0.12)" stroke="var(--color-verified)" />
-        <path d="M381 184l5 5 10-11" fill="none" stroke="var(--color-verified)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="412" y="180" fill="var(--color-text)" fontSize="13" fontFamily="var(--font-sans-stack)">Verified</text>
-        <text x="412" y="196" fill="var(--color-text-muted)" fontSize="10" fontFamily="var(--font-sans-stack)">rebuilt and matched</text>
-        <text x="372" y="232" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">before you sign</text>
+        <rect x="344" y="118" width="164" height="132" rx="18" fill="var(--color-surface-raised)" stroke="var(--color-border-strong)" />
+        <rect x="344" y="118" width="164" height="132" rx="18" fill="transparent" stroke="oklch(0.76 0.16 155 / 0.25)" />
+        <text x="364" y="150" fill="var(--color-text-muted)" fontSize="10" fontFamily="var(--font-sans-stack)" letterSpacing="1">VERDICT</text>
+        <circle cx="380" cy="184" r="16" fill="oklch(0.76 0.16 155 / 0.12)" stroke="var(--color-verified)" />
+        <path d="M373 184l5 5 10-11" fill="none" stroke="var(--color-verified)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="404" y="178" fill="var(--color-text)" fontSize="13" fontFamily="var(--font-sans-stack)">Verified</text>
+        <text x="404" y="193" fill="var(--color-text-muted)" fontSize="9.5" fontFamily="var(--font-sans-stack)">rebuilt &amp; matched</text>
+        <text x="364" y="232" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">before you sign</text>
       </g>
 
       <g data-graphic="hashes" opacity="0.55">
-        <text x="352" y="308" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">source_sha256</text>
-        <text x="352" y="324" fill="var(--color-text-muted)" fontSize="9" fontFamily="var(--font-mono-stack)">a1b2c3…e5f6</text>
-        <text x="352" y="344" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">rebuilt_hash</text>
-        <text x="352" y="360" fill="var(--color-text-muted)" fontSize="9" fontFamily="var(--font-mono-stack)">a1b2c3…e5f6</text>
+        <text x="344" y="308" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">source_sha256</text>
+        <text x="344" y="324" fill="var(--color-text-muted)" fontSize="9" fontFamily="var(--font-mono-stack)">a1b2c3…e5f6</text>
+        <text x="344" y="344" fill="var(--color-text-faint)" fontSize="9" fontFamily="var(--font-mono-stack)">rebuilt_hash</text>
+        <text x="344" y="360" fill="var(--color-text-muted)" fontSize="9" fontFamily="var(--font-mono-stack)">a1b2c3…e5f6</text>
       </g>
     </svg>
   );
