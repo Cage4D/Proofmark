@@ -48,6 +48,8 @@
   .record { grid-template-columns: 1fr; }
   .chain { grid-template-columns: 1fr 1fr; }
   .chain li, .chain li:first-child, .chain li:last-child { border-radius: 0; }
+  .chain li:nth-child(odd) { border-left: 1px solid var(--ice-2); }
+  .chain li:nth-child(n + 3) { border-top: 0; }
   .flow { grid-template-columns: 1fr; }
   .flow-arrow { width: 1px; height: 24px; margin: 0 0 0 24px; }
   .flow-arrow::after { display: none; }

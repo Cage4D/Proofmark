@@ -15,6 +15,7 @@
 .facts dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .facts .facts-note { flex-basis: 100%; text-align: left; font-size: 14px; color: var(--muted); }
 .facts a:not(.pm-btn), .proof-body a:not(.pm-btn) { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.facts a:not(.pm-btn), .onchain a { display: inline-block; padding-block: 4px; }
 .facts a:hover, .proof-body a:hover { text-decoration-color: currentColor; }
 
 .proof-body { display: grid; gap: var(--space-16); padding-block: var(--space-16) var(--space-24); }

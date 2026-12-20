@@ -85,7 +85,7 @@
   .strip .pm-pcard > p { min-height: 0; }
   .strip .pm-pcard__ui { width: 100%; min-height: 300px; border-bottom: 1px solid var(--line); border-radius: var(--radius-s); }
   .gap { padding-block: 80px 72px; }
-  .gap-art .pm-gapchip { position: static; translate: none; margin: var(--space-2) var(--space-5) 0; align-items: flex-start; }
+  .gap-art .pm-gapchip { position: static; translate: none; margin: var(--space-2) var(--space-5) 0; align-items: flex-start; width: calc(100% - 2 * var(--space-5)); }
   .gap-art .gapchip-pill { justify-items: start; }
   .stats { flex-direction: column; gap: 14px; margin-top: var(--space-6); }
   .stats .pm-stat:nth-child(n) { width: auto; }
