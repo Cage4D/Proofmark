@@ -113,9 +113,19 @@ export const Health = z.object({
   time: z.string(),
 });
 
+export const DemoContract = z.object({
+  contractId: z.string(),
+  name: z.string().nullish(),
+  label: z.string().nullish(),
+});
+
 export const DemoConfig = z.object({
   network: Network,
-  contracts: z.record(z.string(), z.unknown()),
+  contracts: z.object({ real: DemoContract, copycat: DemoContract, usdc: DemoContract }),
+  rpcUrl: z.string().optional(),
+  horizonUrl: z.string().optional(),
+  tokenCode: z.string().optional(),
+  tokenIssuer: z.string().optional(),
 });
 
 // Response wrappers
