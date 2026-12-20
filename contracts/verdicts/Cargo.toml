@@ -2,7 +2,7 @@
 name = "proofmark-verdicts"
 version = "0.1.0"
 edition = "2021"
-authors = ["OLaoluwa John Falade", "Agboola Olamidipupo"]
+authors = ["Cage4D", "Agboola Olamidipupo"]
 license = "MIT"
 
 [lib]
