@@ -216,5 +216,5 @@ a.pm-li__tx:hover { color: var(--text); }
 /* 404: the code hand alone */
 .lost { padding-block: 56px var(--space-24); }
 .lost .hands { width: min(720px, 100%); }
-.lost .message { margin-top: 0; }
+.lost .message { margin-top: calc(-1 * var(--space-10)); }
 .message > .pm-net { margin-top: var(--space-6); }
