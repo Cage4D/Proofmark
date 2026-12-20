@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 
 export function Nav() {
   const pathname = usePathname();
@@ -24,7 +25,9 @@ export function Nav() {
           Proofmark
         </Link>
         <nav aria-label="Primary" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-ghost" onClick={onSearchClick}>Search</button>
+          <button type="button" className="btn btn-ghost" onClick={onSearchClick} aria-label="Search" title="Search" style={{ paddingInline: 10 }}>
+            <MagnifyingGlass size={20} aria-hidden="true" />
+          </button>
           <Link href="/demo" className="btn btn-primary">Try the demo</Link>
         </nav>
       </div>
