@@ -79,15 +79,15 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 | GET | `/v1/health` | Liveness + network |
 | GET | `/v1/lookup?q=` | Resolve name / contract ID / wasm hash |
 | GET | `/v1/contracts/:network/:id` | Contract detail + verdict |
-| GET | `/v1/wasm/:hash` | Wasm detail + checks |
-| POST | `/v1/verify` | Re-run the verification pipeline |
+| POST | `/v1/contracts/:network/:id/verify` | Re-run the verification pipeline |
+| GET | `/v1/wasm/:network/:hash` | Wasm detail + checks |
 | POST | `/v1/guard/inspect` | Check every contract a tx touches |
-| POST | `/v1/guard/submitted` | Record a signed tx outcome |
+| POST | `/v1/guard/inspections/:id/submitted` | Record a signed tx outcome |
 | GET | `/v1/activity` | Recent verdicts/activity feed |
 | GET | `/v1/demo/config` | Demo addresses + balances |
 | POST | `/v1/demo/fund` | Friendbot-fund the demo account |
 | POST | `/v1/internal/rebuild-callback` | Rebuild runner callback (shared secret) |
-| GET | `/v1/badge/:id` | Verification badge SVG/JSON |
+| GET | `/v1/badge/:network/:id.svg` | Verification badge |
 | POST | `/v1/admin/reseed` | Re-seed demo rows (`x-admin-token`) |
 
 ## Testnet IDs / tx hashes
