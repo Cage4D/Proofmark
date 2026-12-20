@@ -92,10 +92,14 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 
 ## Testnet IDs / tx hashes
 
-- `proofmark-verdicts` contract: _pending deployment_
-- `orbit-vault` contract: _pending deployment_
-- `orbit-vault-copycat` contract: _pending deployment_
-- Verdict record tx: _pending_
+- `proofmark-verdicts` contract: `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC`
+- `orbit-vault` contract: `CCVEPGCJBJMZU3M5G564PYKGD5IURF4G4PHEDVHZF6L6XJCHS6OR23D7`
+- `orbit-vault-copycat` contract: `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV`
+- Demo USDC SAC: `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX`
+- Wasm hashes: verdicts `51421e05…c553e`, orbit-vault `4991e12f…e3add9`, copycat `2839a055…147b80`
+- Verdict record tx (orbit-vault): `e766919572dd96ce7c141d454c2786e935e1c1f91d78ab497328937926ceb320`
+- Verdict record tx (orbit-vault-copycat): `65a56dded20fa83d565302823f761e847cfdea0913aa494ca6869b10d5136365`
+- Verifier allowlist tx: `118ec7f99faef3466a22bd2e2aa757ebfaa16d046accf7b14f8f7fb01e363485`
 - Real deposit tx: _pending_
 - Copycat deposit attempt tx: _pending_
 
