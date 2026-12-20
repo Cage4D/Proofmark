@@ -48,6 +48,11 @@ export function ContractPageClient({ network, contractId }: { network: string; c
     refetchInterval: ({ state }) => (state.data?.checks.some(isRunning) ? 5000 : false),
   });
 
+  // The verdict settles in once, and only if the visitor watched the check run.
+  const pending = contractQuery.data ? currentVerdict(contractQuery.data.verdict.level, contractQuery.data.checks) === "CHECKING" : false;
+  const [watched, setWatched] = useState(false);
+  useEffect(() => { if (pending) setWatched(true); }, [pending]);
+
   const verify = useMutation({
     mutationFn: () => api.verifyContract(network, contractId),
     onSuccess: () => {
@@ -98,8 +103,10 @@ export function ContractPageClient({ network, contractId }: { network: string; c
             <p className="proof-kind">Contract on Stellar {contract.network}</p>
             <h1 className="proof-title">{contract.displayName ?? shortId(contract.id)}</h1>
             <div aria-live="polite">
+              <div key={String(pending)} className={watched && !pending ? "verdict-in" : undefined}>
               <VerdictPill verdict={state} large />
               <p className="proof-reason">{state === "CHECKING" ? "Checking this contract…" : verdict.reason}</p>
+            </div>
             </div>
             {registryNote(contract) && <p className="proof-note">{registryNote(contract)}</p>}
             <div className="proof-actions">

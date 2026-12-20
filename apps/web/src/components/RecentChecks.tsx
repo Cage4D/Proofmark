@@ -1,9 +1,31 @@
+"use client";
+
+import { useRef } from "react";
 import Link from "next/link";
 import type { ActivityItem } from "@proofmark/shared";
 import { Button } from "./Button";
 import { Pill, VerdictPill } from "./VerdictPill";
 import { plural, shortId, timeAgo } from "@/lib/format";
 import { txUrl } from "@/lib/links";
+import { canMove, gsap, useGSAP } from "@/lib/motion";
+
+const rowId = (item: ActivityItem) => [item.at, item.type, item.contractId, item.txHash].join(" ");
+
+/** Rows that arrive after the first load slide in at their own place. The first load just appears. */
+function CheckList({ items }: { items: ActivityItem[] }) {
+  const list = useRef<HTMLUListElement>(null);
+  const seen = useRef<Set<string>>(null);
+  const ids = items.map(rowId);
+
+  useGSAP(() => {
+    const fresh = seen.current ? [...list.current!.children].filter((_, i) => !seen.current!.has(ids[i])) : [];
+    seen.current = new Set(ids);
+    if (!fresh.length || !canMove()) return;
+    gsap.from(fresh, { height: 0, paddingBlock: 0, opacity: 0, overflow: "hidden", duration: 0.4, ease: "power3.out", clearProps: "all" });
+  }, { dependencies: [ids.join()] });
+
+  return <ul className="pm-list" ref={list}>{items.map((item, i) => <CheckRow key={ids.indexOf(ids[i]) === i ? ids[i] : `${ids[i]} ${i}`} item={item} />)}</ul>;
+}
 
 function Outcome({ item }: { item: ActivityItem }) {
   if (item.type === "check") return item.level ? <VerdictPill verdict={item.level} short={item.level === "NONE"} /> : null;
@@ -60,5 +82,5 @@ export function RecentChecks({ items, loading, error, onRetry }: {
   if (!items?.length) {
     return <div className="pm-list"><p className="pm-empty">No checks yet. Try one of the examples above.</p></div>;
   }
-  return <ul className="pm-list">{items.map((item, i) => <CheckRow key={`${item.at}-${i}`} item={item} />)}</ul>;
+  return <CheckList items={items} />;
 }

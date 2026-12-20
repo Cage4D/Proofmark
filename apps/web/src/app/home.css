@@ -8,7 +8,12 @@
 .hero .pm-sub { margin-top: var(--space-6); }
 .hero-search { margin-top: var(--space-10); }
 .strip { display: grid; grid-template-columns: 1.2fr 1.28fr 1.15fr 1.5fr 1fr; gap: var(--space-5); height: 560px; margin-top: 88px; overflow: hidden; }
-.strip .pm-pcard { min-width: 0; }
+.strip .pm-pcard { min-width: 0; animation: strip-rise 460ms var(--ease-out) var(--wait, 0ms) backwards; }
+.strip .pm-pcard:nth-child(2) { --wait: 60ms; }
+.strip .pm-pcard:nth-child(3) { --wait: 110ms; }
+.strip .pm-pcard:nth-child(4) { --wait: 150ms; }
+.strip .pm-pcard:nth-child(5) { --wait: 180ms; }
+@keyframes strip-rise { from { opacity: 0; translate: 0 32px; } }
 .strip .pm-pcard > p { min-height: 63px; }
 .strip .pm-pcard:nth-child(1) { margin-top: 24px; }
 .strip .pm-pcard:nth-child(2) { margin-top: 104px; }

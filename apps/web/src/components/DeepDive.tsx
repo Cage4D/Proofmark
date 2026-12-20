@@ -1,7 +1,7 @@
 import "./deep-dive.css";
 import type { ReactNode } from "react";
 import { DeepDiveNav, Steps } from "./DeepDiveNav";
-import { RebuildTerminal } from "./RebuildTerminal";
+import { RebuildReplay } from "./RebuildReplay";
 
 const PANELS = [
   { id: "rebuilt", label: "Rebuilt from source" },
@@ -44,7 +44,7 @@ export function DeepDive() {
         <DeepDiveNav items={PANELS} label="How a verdict is made" />
         <div className="dive-panels">
           <Panel id="rebuilt" title="Rebuilt from source." text="We build the contract again from its repo and commit, then compare the result with the code on Stellar.">
-            <RebuildTerminal
+            <RebuildReplay
               title="rebuild: orbit-vault @ 8f3c1a2"
               duration="2m 41s"
               steps={["fetch github.com/cage4d/orbit-vault @ 8f3c1a2", "use build image stellar/cli:30.0.1", "build contracts/orbit-vault"]}

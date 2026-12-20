@@ -5,6 +5,8 @@
 .proof-title--hash { font: 400 20px/1.5 var(--font-mono); letter-spacing: 0; color: var(--accent); }
 .proof-note { margin-top: var(--space-3); font-size: 14px; color: var(--muted); }
 .proof-reason { max-width: 520px; margin-top: var(--space-5); font-size: 19px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere; }
+.verdict-in { animation: verdict-in var(--dur-dialog) var(--ease-out); }
+@keyframes verdict-in { from { opacity: 0; translate: 0 8px; } }
 .proof-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-8); }
 .proof-head .sk { max-width: none; }
 
