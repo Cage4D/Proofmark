@@ -53,7 +53,7 @@ Story: what it is → why it matters (most code can't prove itself) → the Guar
 | 5 | How a verdict is made | Can I trust it? | Sticky nav + panels | 260px nav + content | 3+ | ice #E3F3F5 | Terminal, GitHub record, chain, Guard flow | "How a verdict is made." | nav follows scroll; terminal types once |
 | 6 | Who it's for | Is this for me? | Four cards | 4 equal columns (the one card grid) | 0.6 | #141618 | Pixel icons | "One verdict, wherever people sign." | none |
 | 7 | Add it | How do I use it? | Badge + code | 2 columns | 0.6 | #141618 | Code | "Show people your contract is the code in your repo." | none |
-| 8 | Close | What now? | h2 64px + seal | 6/6 | 0.8 | black + grid lines | Dotted seal | "Check a contract before your next signature." | seal tilts toward cursor (optional, see 8) |
+| 8 | Close | What now? | h2 64px + seal | 6/6 | 0.8 | black + grid lines | Dotted seal | "Check a contract before your next signature." | seal hovers (see 8) |
 | 9 | Footer | Where's everything? | — | 5 columns | 0.5 | black | — | — | none |
 
 Golden path start: the example chips and **Try the before-you-sign check** in the hero (one click from the first screen); repeated in the close.
@@ -109,7 +109,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
    **Then the wave** (from Immunefi's click echo, Cage's idea, approved 20 Dec): when the chip settles, an ice-white wave (#E7F7F9, its own colour, not either hand's) flows through both hands from the fingertips back to the wrists in 1.1s, with a smaller second crest behind it. It stays inside the hands: characters it crosses thicken and turn ice white while the rest of both hands dims to 62%, then everything settles back to the still frame. Clicking the gap chip replays the wave and reruns the chip (Checking… → its verdict). The chip is a real button: "Run the check again". Reduced motion: no wave; clicking just reruns the chip text. Approved demo: the "Proofmark hands wave" artifact; code in `docs/design-system/components/GapSection/preview.html`.
 2. **The Guard catches the copycat** (home section 3). Trigger: section enters viewport once. In the copycat dialog, each contract row goes "Checking…" → its verdict, one after another (about 250ms apart); the amber alert slides in last and **Don't sign** becomes the highlighted button. Then the real vault dialog does the same, ending on **Continue to sign**. Built with a GSAP timeline; plays once, no scrub.
 
-**Optional third, only if P0 is done:** the closing seal as a 3D dot sphere (Three.js points) that tilts toward the cursor and settles. Same look as the still seal.
+**The closing seal** (home section 8, Cage's idea, 20 Dec): it hovers for as long as it is on screen. It floats above a dotted shadow that tightens as it rises, turns slowly, its ring orbits, and it leans toward the cursor. Same dots as the still seal, Canvas 2D on GSAP's ticker, paused off screen, still frame under reduced motion. It is the only endless motion on the site.
 
 **Everything else:** hero card strip rises in a stagger on load (choreograph, under 700ms total); recent-check rows slide in when new data arrives; sticky nav in section 5 follows scroll; the rebuild terminal types once on enter. Controls follow emil-design-eng timing (under 300ms). No fade-up on every section.
 
@@ -135,6 +135,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 - 20 Dec: the ripple must follow the hands: a wave that flows **through** the hands, in a colour that is neither hand's, no rings outside them, 1.1s (sped up from 1.6s).
 - 20 Dec: blue didn't fit the theme; wave is **ice white (#E7F7F9)**, with the hands dimming to 62% while it passes so it reads on the grey hand.
 - 20 Dec: replace the contract-dot sphere with **ASCII art of the hands** from Cage's reference, at the sphere's low opacity. Added the verdict chip in the gap between the fingertips; the scroll-in of the hands is Moment 1.
+- 20 Dec: the closing seal should **hover continuously**, not sit still.
 
 ## 11. Skills, in order
 
