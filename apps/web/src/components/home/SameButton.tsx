@@ -20,7 +20,6 @@ export function SameButton() {
       <div className="duel-sides">
         <div className="wrap">
           <DuelSide
-            turn={0}
             name="Orbit Vault (copycat, for the demo)"
             verdict="NONE"
             summary="Deposit 10 USDC touches 3 contracts. One has no build proof."
@@ -30,7 +29,6 @@ export function SameButton() {
             note="Not signed. Nothing left your account."
           />
           <DuelSide
-            turn={1}
             name="Orbit Vault"
             verdict="MATCHED"
             summary="Deposit 10 USDC touches 3 contracts. All of them match their published source."
