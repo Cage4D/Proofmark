@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
 import { VerdictBanner } from "@/components/VerdictBanner";
-import type { VerdictLevel } from "@/components/VerdictPill";
+import type { Level as VerdictLevel } from "@proofmark/shared";
 import { FactList } from "@/components/FactList";
 import { CopyField } from "@/components/CopyField";
 import { ProofRow, type CheckMethod, type CheckStatus } from "@/components/ProofRow";

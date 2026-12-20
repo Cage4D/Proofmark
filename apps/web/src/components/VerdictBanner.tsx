@@ -1,4 +1,5 @@
-import { VerdictPill, type VerdictLevel } from "./VerdictPill";
+import type { Level as VerdictLevel } from "@proofmark/shared";
+import { VerdictPill } from "./VerdictPill";
 
 export function VerdictBanner({
   level,
@@ -32,7 +33,7 @@ export function VerdictBanner({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-        <VerdictPill level={level} label={label} />
+        <VerdictPill verdict={level} />
         {checking && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>Checking this contract…</span>}
       </div>
       <p style={{ color: "var(--color-text)", fontSize: "var(--text-md)", lineHeight: "var(--leading-snug)", maxWidth: "46rem" }}>

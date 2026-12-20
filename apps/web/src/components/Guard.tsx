@@ -1,8 +1,9 @@
 "use client";
 
+import type { Level as VerdictLevel } from "@proofmark/shared";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { VerdictPill, type VerdictLevel } from "./VerdictPill";
+import { VerdictPill } from "./VerdictPill";
 import { Skeleton } from "./States";
 import { WarningCircle } from "@phosphor-icons/react";
 
@@ -26,7 +27,7 @@ export function GuardContractRow({ contract }: { contract: GuardContract }) {
           <span style={{ fontWeight: "var(--weight-medium)", fontSize: "var(--text-sm)" }}>{name}</span>
           <span className="mono muted" style={{ fontSize: "var(--text-xs)" }}>{short}</span>
         </div>
-        <VerdictPill level={contract.level} label={contract.label} />
+        <VerdictPill verdict={contract.level} />
       </div>
       <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)", margin: 0 }}>{contract.reason}</p>
     </div>

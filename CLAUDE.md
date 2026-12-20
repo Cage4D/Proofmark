@@ -109,4 +109,3 @@ Anyone about to use a Stellar app can see, before signing, whether the contract'
 @FRONTEND_SPEC.md
 
 Read the relevant spec section before building each endpoint or screen. If code and spec disagree, ask before changing the golden path.
-&lt;/parameter&gt;

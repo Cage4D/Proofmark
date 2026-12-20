@@ -1,5 +1,6 @@
+import type { Level as VerdictLevel } from "@proofmark/shared";
 import Link from "next/link";
-import { VerdictPill, type VerdictLevel } from "./VerdictPill";
+import { VerdictPill } from "./VerdictPill";
 import { Skeleton, EmptyState, ErrorState } from "./States";
 import { TxLink } from "./TxLink";
 import type { ActivityItem } from "@proofmark/shared";
@@ -52,7 +53,7 @@ export function ActivityList({
               {item.type === "check" ? (
                 <>
                   <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text)" }}>{name}</span>
-                  {item.level && <VerdictPill level={item.level as VerdictLevel} />}
+                  {item.level && <VerdictPill verdict={item.level as VerdictLevel} />}
                 </>
               ) : (
                 <>

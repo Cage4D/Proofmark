@@ -1,12 +1,13 @@
 "use client";
 
+import type { Level as VerdictLevel } from "@proofmark/shared";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { VerdictBanner } from "@/components/VerdictBanner";
-import { VerdictPill, type VerdictLevel } from "@/components/VerdictPill";
+import { VerdictPill, } from "@/components/VerdictPill";
 import { FactList } from "@/components/FactList";
 import { CopyField } from "@/components/CopyField";
 import { TxLink } from "@/components/TxLink";
