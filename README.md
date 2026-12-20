@@ -21,7 +21,7 @@ Proofmark resolves a contract (Registry name, contract ID, or code fingerprint),
 
 ## Unfinished / mocked
 
-- **Testnet contract IDs / tx hashes:** not deployed from this workspace yet (no fabricated IDs/hashes). Deploy with `pnpm contracts:deploy` once a wasm target is installed and a funded testnet key is in `.env.local`, then record IDs + 3 tx hashes under [Testnet IDs](#testnet-ids--tx-hashes).
+- **Testnet contract IDs / tx hashes:** deployed and recorded under [Testnet IDs](#testnet-ids--tx-hashes). The deploy key is a throwaway testnet key; re-run `pnpm contracts:deploy` only if you want fresh IDs, then update `.env` + `.env.local`.
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
 - **Real verification depends on config:** Stellar RPC/Horizon, demo issuer secret, GitHub token/rebuild runner, and verifier keys are required for the full live flow.
 - **On-chain verdict writes:** wired into `refreshVerdict`, and skipped silently unless `VERDICTS_CONTRACT_ID` + `VERIFIER_SECRET` are set.
@@ -100,8 +100,10 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 - Verdict record tx (orbit-vault): `e766919572dd96ce7c141d454c2786e935e1c1f91d78ab497328937926ceb320`
 - Verdict record tx (orbit-vault-copycat): `65a56dded20fa83d565302823f761e847cfdea0913aa494ca6869b10d5136365`
 - Verifier allowlist tx: `118ec7f99faef3466a22bd2e2aa757ebfaa16d046accf7b14f8f7fb01e363485`
-- Real deposit tx: _pending_
-- Copycat deposit attempt tx: _pending_
+- Real deposit tx: `6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd` (successful, `orbit-vault`, 10 USDC, 2026-12-20T20:56:56Z, signed in the `/demo` page with a throwaway account; guard inspection `cmxwbttmj000xmf2qv5pxj5pw`)
+- Copycat deposit attempt tx: none — the Guard returned `WARN` ("Orbit Vault (copycat, for the demo) isn't verified") and **Don't sign** was clicked, so nothing was signed or submitted. Guard inspection `cmxwbs519000mmf2qq8jy7vk2`.
+
+**Honest verdict state of our demo vault:** the deployed `orbit-vault` wasm was built without SEP-46/SEP-58 metadata (`source_repo`, `bldimg`, `source_sha256`), so the pipeline correctly resolves it to `NONE` ("Not verified: no build proof"). That is why the real-vault deposit in the walkthrough was signed through **Sign anyway** (checkbox acknowledged), not **Continue to sign**, which needs the Guard decision to be `OK`. To reach `MATCHED`/`ATTESTED`, rebuild and redeploy the vault with SEP-58 metadata, run `.github/workflows/release-orbit-vault.yml` for the SEP-55 attestation, and run the rebuild workflow (or `@colibri/build-verification` locally).
 
 ## Repo layout
 
