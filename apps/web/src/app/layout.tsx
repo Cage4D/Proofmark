@@ -3,6 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { Toaster } from "@/components/Toast";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 
 const description =
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <KeyboardShortcuts />
           <div id="content" tabIndex={-1}>{children}</div>
           <Footer />
+          <Toaster />
         </Providers>
       </body>
     </html>

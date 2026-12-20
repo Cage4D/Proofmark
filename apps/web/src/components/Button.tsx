@@ -33,3 +33,8 @@ export function Button({
 export function ButtonLink({ href, variant, small, square, block, children }: ButtonLook & { href: string }) {
   return <Link href={href} className={look({ variant, small, square, block })}>{children}</Link>;
 }
+
+/** A button inside an illustration of the product. Never focusable, never does anything; its card is the link. */
+export function ButtonStill({ variant, small, square, block, children }: ButtonLook) {
+  return <span className={look({ variant, small, square, block })}>{children}</span>;
+}
