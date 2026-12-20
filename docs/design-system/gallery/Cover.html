@@ -1,0 +1,32 @@
+<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components/bundle.css"><style>body{margin:0;background:#000}</style></head><body>
+<!-- @dsCard height=300 -->
+<style>
+.cv{position:relative;width:960px;height:300px;background:var(--bg);overflow:hidden;font-family:var(--font-sans)}
+.cv svg{position:absolute;left:480px;top:0}
+.b-accent{fill:var(--accent)}.b-warn{fill:var(--warn)}.b-ice{fill:var(--ice)}.b-raise{fill:var(--raise)}.b-ink{fill:var(--ice-ink)}
+.dot{fill:var(--accent)}.dot-w{fill:var(--soft)}
+.cv .name{position:absolute;left:48px;bottom:64px;font-size:80px;line-height:.94;letter-spacing:-.045em;font-weight:400;color:var(--text)}
+.cv .tag{position:absolute;left:48px;bottom:36px;max-width:440px;font-size:14px;color:var(--muted)}
+</style>
+<div class="cv">
+<svg width="480" height="300" viewBox="0 0 480 300" aria-hidden="true">
+<!-- blocks: raise 240x300 slab, accent 160x112 (radius-l), ice 112x112, warn 64x40 (radius-pill, small: a state colour), ink 96x64
+     arrangement: one tall slab bleeding off the top and bottom with satellites stepped down the right, like the hero card strip
+     pattern: dot grid at 12px pitch (space-3), the halftone of the seal and the hands; cyan dots inside the accent block's row, soft dots on the slab
+     steps and radii: space-3 pitch, space-6 insets, radius-l and radius-pill -->
+<rect class="b-raise" x="24" y="-12" width="240" height="324"/>
+<rect class="b-accent" x="288" y="24" width="160" height="112" rx="12"/>
+<rect class="b-ice" x="288" y="160" width="112" height="112" rx="12"/>
+<rect class="b-warn" x="408" y="180" width="64" height="40" rx="20"/>
+<g>
+<circle class="dot-w" cx="48" cy="36" r="2"/><circle class="dot-w" cx="60" cy="36" r="2"/><circle class="dot-w" cx="72" cy="36" r="2"/><circle class="dot-w" cx="84" cy="36" r="2"/><circle class="dot-w" cx="96" cy="36" r="2"/><circle class="dot-w" cx="108" cy="36" r="2"/>
+<circle class="dot-w" cx="48" cy="48" r="2"/><circle class="dot-w" cx="60" cy="48" r="2"/><circle class="dot-w" cx="72" cy="48" r="2"/><circle class="dot-w" cx="84" cy="48" r="2"/><circle class="dot-w" cx="96" cy="48" r="2"/>
+<circle class="dot-w" cx="48" cy="60" r="2"/><circle class="dot-w" cx="60" cy="60" r="2"/><circle class="dot-w" cx="72" cy="60" r="2"/><circle class="dot-w" cx="84" cy="60" r="2"/>
+<circle class="dot-w" cx="48" cy="72" r="2"/><circle class="dot-w" cx="60" cy="72" r="2"/><circle class="dot-w" cx="72" cy="72" r="2"/>
+<circle class="dot" cx="48" cy="96" r="3"/><circle class="dot" cx="60" cy="108" r="3"/><circle class="dot" cx="72" cy="120" r="3"/><circle class="dot" cx="84" cy="108" r="3"/><circle class="dot" cx="96" cy="96" r="3"/><circle class="dot" cx="108" cy="84" r="3"/><circle class="dot" cx="120" cy="72" r="3"/><circle class="dot" cx="132" cy="60" r="3"/>
+</g>
+</svg>
+<div class="name">Proofmark</div>
+<div class="tag">Know what you're signing.</div>
+</div>
+</body></html>

@@ -286,16 +286,7 @@ Top nav: logo (home), Search (focuses the search box), **Try the demo**, Docs (P
 
 ## 10. Design direction
 
-`TO BE PROVIDED BY USER`. Do not invent colors, fonts or themes. Tokens needed:
-
-- **Palette:** background, surface, text, muted text, border, accent, plus five semantic status tokens: verified, built-in/neutral, warning (Not verified), danger (Does not match), info (checking).
-- **Type:** display, body and mono families; scale.
-- **Spacing:** scale.
-- **Radius:** scale.
-- **Elevation:** for the Guard dialog.
-- **Motion:** durations and easing for entrances, the verdict change and the dialog.
-
-When `SITE.md` or `docs/design-system/` exists, use it and remove this list.
+`SITE.md` and `docs/design/approved/home.html` decide how every screen looks and flows; `docs/design-system/` supplies tokens and components once it exists. This spec still decides what each screen does. Tokens (palette, five verdict colours, type, spacing, radius, Guard elevation, motion) are in SITE.md §6 and §8.
 
 ## 11. State and data fetching
 
