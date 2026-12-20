@@ -17,7 +17,9 @@
     "lint": "pnpm --filter @proofmark/web lint",
     "generate:types": "pnpm --filter @proofmark/shared generate:types",
     "contracts:test": "cargo test --manifest-path contracts/verdicts/Cargo.toml && cargo test --manifest-path contracts/orbit-vault/Cargo.toml && cargo test --manifest-path contracts/orbit-vault-copycat/Cargo.toml",
-    "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts"
+    "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts",
+    "worker:rebuild": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild-worker.ts",
+    "rebuild:verify": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts"
   },
   "devDependencies": {
     "@stoplight/prism-cli": "^5.14.2",

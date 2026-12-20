@@ -1,5 +1,11 @@
 name: SEP-58 rebuild
 
+# Dispatched by the API (`POST /v1/contracts/:network/:id/verify`) or by hand.
+# Fetches the live Wasm from Stellar RPC, reads its SEP-58 build metadata,
+# downloads the recorded source archive, rebuilds it in the pinned Stellar CLI
+# image recorded by `bldimg`, compares hashes, and posts the signed result to
+# the API's rebuild callback. The same runner runs locally with
+# `pnpm worker:rebuild --check <id>`.
 on:
   workflow_dispatch:
     inputs:
@@ -13,54 +19,36 @@ on:
       contractId:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   rebuild:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       CALLBACK_URL: ${{ vars.REBUILD_CALLBACK_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          deno-version: v2.x
-      - name: Run colibri strict SEP-58 verify
-        id: verify
-        run: |
-          deno run -A npm:@colibri/build-verification verify \
-            --network "${{ inputs.network }}" \
-            --contract-id "${{ inputs.contractId }}" \
-            --wasm-hash "${{ inputs.wasmHash }}" \
-            --json > result.json || true
-          cat result.json
-      - name: Post result to API
-        if: env.CALLBACK_URL != ''
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Rebuild from source and compare Wasm hashes (SEP-58)
         env:
-          CALLBACK_SECRET: ${{ secrets.REBUILD_CALLBACK_SECRET }}
+          REBUILD_CALLBACK_SECRET: ${{ secrets.REBUILD_CALLBACK_SECRET }}
           CHECK_ID: ${{ inputs.checkId }}
+          NETWORK: ${{ inputs.network }}
           WASM_HASH: ${{ inputs.wasmHash }}
         run: |
-          node - <<'JS'
-          const fs = require("fs");
-          const crypto = require("crypto");
-          const r = JSON.parse(fs.readFileSync("result.json", "utf8"));
-          const body = JSON.stringify({
-            checkId: process.env.CHECK_ID,
-            status: r.status ?? "ERROR",
-            originalHash: process.env.WASM_HASH,
-            rebuiltHash: r.rebuiltHash,
-            image: r.image,
-            sourceSha256: r.sourceSha256,
-            sourceUri: r.sourceUri,
-            runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
-            log: (r.log ?? "").slice(-200 * 100),
-          });
-          const sig = crypto.createHmac("sha256", process.env.CALLBACK_SECRET).update(body).digest("hex");
-          fetch(process.env.CALLBACK_URL, {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-proofmark-signature": sig },
-            body,
-          }).then(async (res) => {
-            if (!res.ok) { console.error(await res.text()); process.exit(1); }
-          });
-          JS
+          ARGS=(
+            --wasm-hash "$WASM_HASH"
+            --network "$NETWORK"
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          )
+          if [ -n "$CALLBACK_URL" ]; then
+            ARGS+=(--check-id "$CHECK_ID" --callback "$CALLBACK_URL")
+          fi
+          pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts "${ARGS[@]}"

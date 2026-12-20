@@ -30,30 +30,37 @@ export function parseContractMeta(entries: MetaEntry[]): ParsedMeta {
 }
 
 export function parseMetaEntriesFromWasm(wasm: Buffer): MetaEntry[] {
-  const section = readCustomSection(wasm, "contractmetav0");
-  if (!section) return [];
-  return decodeScMetaEntries(section);
+  // A wasm may carry more than one `contractmetav0` custom section: the
+  // compiler emits rsver/rssdkver, and `stellar contract build --meta` appends
+  // its own section with cliver plus every recorded build field. Read them all
+  // in file order.
+  const out: MetaEntry[] = [];
+  for (const payload of readCustomSections(wasm, "contractmetav0")) {
+    out.push(...decodeScMetaEntries(payload));
+  }
+  return out;
 }
 
-function readCustomSection(wasm: Buffer, name: string): Buffer | null {
-  if (wasm.length < 8) return null;
+function readCustomSections(wasm: Buffer, name: string): Buffer[] {
+  const found: Buffer[] = [];
+  if (wasm.length < 8) return found;
   // wasm magic + version
-  if (wasm[0] !== 0x00 || wasm[1] !== 0x61 || wasm[2] !== 0x73 || wasm[3] !== 0x6d) return null;
+  if (wasm[0] !== 0x00 || wasm[1] !== 0x61 || wasm[2] !== 0x73 || wasm[3] !== 0x6d) return found;
   let offset = 8;
   while (offset < wasm.length) {
     const sectionId = wasm[offset++];
     const { value: size, next } = readUleb128(wasm, offset);
     offset = next;
     const end = offset + size;
-    if (end > wasm.length) return null;
+    if (end > wasm.length) break;
     if (sectionId === 0) {
-      const { value: nameLen, next: n2 } = readUleb128(wasm, offset);
-      const sectionName = wasm.subarray(n2, n2 + nameLen).toString("utf8");
-      if (sectionName === name) return Buffer.from(wasm.subarray(n2 + nameLen, end));
+      const nameLen = readUleb128(wasm, offset);
+      const sectionName = wasm.subarray(nameLen.next, nameLen.next + nameLen.value).toString("utf8");
+      if (sectionName === name) found.push(Buffer.from(wasm.subarray(nameLen.next + nameLen.value, end)));
     }
     offset = end;
   }
-  return null;
+  return found;
 }
 
 function decodeScMetaEntries(buf: Buffer): MetaEntry[] {

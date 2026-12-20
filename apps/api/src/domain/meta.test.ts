@@ -26,11 +26,17 @@ function scMetaEntryV0(key: string, value: string): Buffer {
 }
 
 function wasmWithMeta(entries: Array<[string, string]>): Buffer {
+  return wasmWithMetaSections([entries]);
+}
+
+function wasmWithMetaSections(sections: Array<Array<[string, string]>>): Buffer {
   const name = Buffer.from("contractmetav0", "utf8");
-  const payload = Buffer.concat(entries.map(([k, v]) => scMetaEntryV0(k, v)));
-  const sectionBody = Buffer.concat([Buffer.from(uleb128(name.length)), name, payload]);
-  const section = Buffer.concat([Buffer.from([0]), Buffer.from(uleb128(sectionBody.length)), sectionBody]);
-  return Buffer.concat([Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0]), section]);
+  const parts = sections.map((entries) => {
+    const payload = Buffer.concat(entries.map(([k, v]) => scMetaEntryV0(k, v)));
+    const sectionBody = Buffer.concat([Buffer.from(uleb128(name.length)), name, payload]);
+    return Buffer.concat([Buffer.from([0]), Buffer.from(uleb128(sectionBody.length)), sectionBody]);
+  });
+  return Buffer.concat([Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0]), ...parts]);
 }
 
 describe("parseMetaEntriesFromWasm", () => {
@@ -50,6 +56,22 @@ describe("parseMetaEntriesFromWasm", () => {
   it("returns empty when no custom section", () => {
     const wasm = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
     expect(parseMetaEntriesFromWasm(wasm)).toEqual([]);
+  });
+
+  it("reads every contractmetav0 section (compiler section then CLI --meta section)", () => {
+    const wasm = wasmWithMetaSections([
+      [
+        ["rsver", "1.91.0"],
+        ["rssdkver", "30.0.0"],
+      ],
+      [
+        ["cliver", "30.1.0"],
+        ["bldimg", "docker.io/stellar/stellar-cli:30.1.0@sha256:abc"],
+        ["bldopt", "--locked"],
+      ],
+    ]);
+    const entries = parseMetaEntriesFromWasm(wasm);
+    expect(entries.map((e) => e.key)).toEqual(["rsver", "rssdkver", "cliver", "bldimg", "bldopt"]);
   });
 });
 

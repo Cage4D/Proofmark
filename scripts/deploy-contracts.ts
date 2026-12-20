@@ -9,6 +9,11 @@
  * (or wasm32-unknown-unknown).
  *
  * Run: pnpm contracts:deploy
+ * Redeploy only orbit-vault (keeps the existing verdicts contract and token):
+ *      pnpm contracts:deploy -- --only=vault
+ *
+ * The verdicts contract allowlists the verifier (`STELLAR_VERIFIER_ADDRESS`,
+ * default: the deploying key) so the API can call `record()`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -127,10 +132,49 @@ async function deployStellarAsset(issuerAddress: string): Promise<string> {
   return contractId;
 }
 
+async function addVerifier(verdicts: string, verifier: string) {
+  const contract = new StellarSdk.Contract(verdicts);
+  const account = await server.getAccount(source.publicKey());
+  const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(contract.call("add_verifier", StellarSdk.Address.fromString(verifier).toScVal()))
+    .setTimeout(60)
+    .build();
+  await send(tx);
+  console.log(`verifier allowlisted on proofmark-verdicts: ${verifier}`);
+}
+
+function updateEnvFile(updates: Record<string, string>) {
+  const envFile = resolve(ROOT, ".env.local");
+  const existing = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";
+  const keep = existing.split("\n").filter((l) => l && !Object.keys(updates).some((k) => l.startsWith(`${k}=`)));
+  const out = Object.entries(updates).map(([k, v]) => `${k}=${v}`);
+  writeFileSync(envFile, [...keep, ...out, ""].join("\n"));
+  console.log(`Wrote IDs to ${envFile}`);
+}
+
 async function main() {
+  const onlyArg = process.argv.find((a) => a.startsWith("--only="));
+  const only = onlyArg?.split("=")[1] ?? null;
+
+  if (only === "vault") {
+    // Redeploy only orbit-vault (e.g. after rebuilding with SEP-58 metadata).
+    const token = process.env.DEMO_TOKEN_ID;
+    if (!token) {
+      console.error("DEMO_TOKEN_ID is not set in .env.local; deploy everything with `pnpm contracts:deploy` first.");
+      process.exit(1);
+    }
+    const vaultHash = await uploadWasm("orbit-vault");
+    const vault = await createContract(vaultHash, [StellarSdk.Address.fromString(token).toScVal()]);
+    console.log(`orbit-vault: ${vault}`);
+    updateEnvFile({ DEMO_VAULT_ID: vault });
+    return;
+  }
+
   const verdictsHash = await uploadWasm("proofmark-verdicts");
   const verdicts = await createContract(verdictsHash, [StellarSdk.Address.fromString(adminAddress).toScVal()]);
   console.log(`proofmark-verdicts: ${verdicts}`);
+  const verifier = process.env.STELLAR_VERIFIER_ADDRESS ?? source.publicKey();
+  await addVerifier(verdicts, verifier);
 
   const token = await deployStellarAsset(issuer);
   const vaultHash = await uploadWasm("orbit-vault");
@@ -143,17 +187,12 @@ async function main() {
   ]);
   console.log(`orbit-vault-copycat: ${copycat}`);
 
-  const out = [
-    `VERDICTS_CONTRACT_ID=${verdicts}`,
-    `DEMO_VAULT_ID=${vault}`,
-    `DEMO_COPYCAT_ID=${copycat}`,
-    `DEMO_TOKEN_ID=${token}`,
-  ].join("\n");
-  const envFile = resolve(ROOT, ".env.local");
-  const existing = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";
-  const lines = existing.split("\n").filter((l) => !/^(VERDICTS_CONTRACT_ID|DEMO_VAULT_ID|DEMO_COPYCAT_ID|DEMO_TOKEN_ID)=/.test(l));
-  writeFileSync(envFile, [...lines.filter(Boolean), out, ""].join("\n"));
-  console.log(`Wrote IDs to ${envFile}`);
+  updateEnvFile({
+    VERDICTS_CONTRACT_ID: verdicts,
+    DEMO_VAULT_ID: vault,
+    DEMO_COPYCAT_ID: copycat,
+    DEMO_TOKEN_ID: token,
+  });
 }
 
 main().catch((e) => {
