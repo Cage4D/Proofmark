@@ -160,9 +160,12 @@ input {
 
 .site-header {
   position: sticky;
-  top: 0;
+  top: 12px;
   z-index: 20;
-  border-bottom: 1px solid var(--color-border);
+  width: min(var(--max-width), calc(100% - 32px));
+  margin: 12px auto 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   background: oklch(0.14 0.012 255 / 0.72);
   backdrop-filter: blur(14px) saturate(120%);
   -webkit-backdrop-filter: blur(14px) saturate(120%);
