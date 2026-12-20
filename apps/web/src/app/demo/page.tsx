@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { api, ApiError } from "@/lib/api";
 import { inspectTransaction } from "@proofmark/guard";
 import { useDemoStore, loadStoredKeypair, storeKeypair } from "@/lib/demoStore";
+import { connectWallet, signWithWallet } from "@/lib/wallet";
 import { AccountCard, VaultCard } from "@/components/DemoCards";
 import { GuardPanel, type GuardContract } from "@/components/Guard";
 import { Toast } from "@/components/Toast";
@@ -42,7 +43,6 @@ async function submitSignedTx(rpcUrl: string, signedXdr: string) {
   const tx = StellarSdk.TransactionBuilder.fromXDR(signedXdr, StellarSdk.Networks.TESTNET);
   const res = await server.sendTransaction(tx);
   if (res.status === "ERROR") throw new Error("Transaction was rejected by the network.");
-  // poll
   for (let i = 0; i < 15; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const s = await server.getTransaction(res.hash);
@@ -64,14 +64,15 @@ export default function DemoPage() {
   const [pendingSignedXdr, setPendingSignedXdr] = useState<string | null>(null);
   const [busyKind, setBusyKind] = useState<VaultKind | null>(null);
   const [lastFocus, setLastFocus] = useState<HTMLElement | null>(null);
+  const [mode, setMode] = useState<"throwaway" | "wallet">("throwaway");
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
 
   const config = useQuery({ queryKey: ["demo-config"], queryFn: () => api.getDemoConfig(), staleTime: 60_000 });
 
   const cfg = config.data?.contracts as Record<string, { contractId?: string; name?: string; label?: string }> | undefined;
   const vaultId = cfg?.real?.contractId ?? "";
   const copycatId = cfg?.copycat?.contractId ?? "";
-  const tokenId = cfg?.usdc?.contractId ?? "";
-  // demo config may also carry top-level fields from backend spec; support both shapes
   const raw = (config.data ?? {}) as Record<string, unknown>;
   const rpcUrl = (raw.rpcUrl as string) || RPC_FALLBACK;
   const horizonUrl = (raw.horizonUrl as string) || HORIZON_FALLBACK;
@@ -80,15 +81,15 @@ export default function DemoPage() {
   const usdcIssuer = (raw.tokenIssuer as string) || "";
 
   const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4010";
+  const activeAddress = mode === "wallet" ? walletAddress : store.publicKey;
+  const canDeposit = mode === "wallet" ? !!walletAddress : store.status === "ready";
 
   async function refreshBalances(pk: string) {
     if (!usdcIssuer) return;
     try {
       const b = await fetchBalances(horizonUrl, pk, usdcCode, usdcIssuer);
       store.set({ usdcBalance: b.usdc, xlmBalance: b.xlm });
-    } catch {
-      // keep old balances
-    }
+    } catch { /* keep old balances */ }
   }
 
   async function setup(force = false) {
@@ -103,23 +104,18 @@ export default function DemoPage() {
       }
       store.set({ publicKey: kp.publicKey, secretKey: kp.secretKey, step: "friendbot" });
 
-      // Friendbot (idempotent-ish; if already funded it may error but account can exist)
       try {
         const fb = await fetch(`https://friendbot.stellar.org?addr=${encodeURIComponent(kp.publicKey)}`);
-        // 400 can mean already funded; continue
         if (!fb.ok && fb.status !== 400) {
-          // try to see if account exists
           const acct = await fetch(`${horizonUrl}/accounts/${encodeURIComponent(kp.publicKey)}`);
           if (!acct.ok) throw new Error("Friendbot failed.");
         }
       } catch (e) {
-        // check if account exists anyway
         const acct = await fetch(`${horizonUrl}/accounts/${encodeURIComponent(kp.publicKey)}`).catch(() => null);
         if (!acct || !acct.ok) throw e;
       }
 
       store.set({ step: "trustline" });
-      // Trustline for Demo USDC if issuer known
       if (usdcIssuer) {
         const server = new StellarSdk.Horizon.Server(horizonUrl);
         const account = await server.loadAccount(kp.publicKey);
@@ -143,7 +139,6 @@ export default function DemoPage() {
         await api.demoFund(kp.publicKey);
       } catch (e) {
         const err = e as ApiError;
-        // if rate limited but balance exists, allow
         if (err.status === 429 || err.code === "RATE_LIMITED") {
           await refreshBalances(kp.publicKey);
           const bal = Number(useDemoStore.getState().usdcBalance);
@@ -168,9 +163,7 @@ export default function DemoPage() {
   }
 
   useEffect(() => {
-    if (config.isSuccess && store.status === "idle") {
-      setup();
-    }
+    if (config.isSuccess && store.status === "idle") { setup(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.isSuccess]);
 
@@ -180,28 +173,41 @@ export default function DemoPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  async function buildDepositXdr(kind: VaultKind) {
-    const publicKey = store.publicKey;
-    const secret = store.secretKey;
-    if (!publicKey || !secret) throw new Error("Account not ready.");
+  async function onConnectWallet() {
+    setWalletBusy(true);
+    try {
+      const address = await connectWallet();
+      setWalletAddress(address);
+      setMode("wallet");
+      setToast({ message: "Wallet connected.", tone: "success" });
+    } catch (e) {
+      const err = e as Error;
+      if (err.message !== "Wallet connection closed.") setToast({ message: err.message || "Could not connect wallet.", tone: "error" });
+    } finally {
+      setWalletBusy(false);
+    }
+  }
+
+  async function buildDepositXdr(kind: VaultKind, sourcePublicKey: string) {
     const contractId = kind === "real" ? vaultId : copycatId;
     if (!contractId) throw new Error("Demo contract not configured.");
     const server = new StellarSdk.rpc.Server(rpcUrl);
-    const account = await server.getAccount(publicKey);
+    const account = await server.getAccount(sourcePublicKey);
     const contract = new StellarSdk.Contract(contractId);
-    const amount = StellarSdk.nativeToScVal(10_0000000n, { type: "i128" }); // 10 USDC (7 decimals)
-    const op = contract.call("deposit", new StellarSdk.Address(publicKey).toScVal(), amount);
+    const amount = StellarSdk.nativeToScVal(10_0000000n, { type: "i128" });
+    const op = contract.call("deposit", new StellarSdk.Address(sourcePublicKey).toScVal(), amount);
     const tx = new StellarSdk.TransactionBuilder(account, { fee: "100", networkPassphrase: StellarSdk.Networks.TESTNET })
       .addOperation(op)
       .setTimeout(60)
       .build();
     const prepared = await server.prepareTransaction(tx);
-    // do not sign yet; return unsigned prepared xdr and also keep prepared for signing
-    return { unsignedXdr: prepared.toXDR(), preparedXdr: prepared.toXDR(), secret };
+    return prepared.toXDR();
   }
 
   async function onDeposit(kind: VaultKind) {
-    if (store.status !== "ready" || busyKind) return;
+    if (!canDeposit || busyKind) return;
+    const source = activeAddress;
+    if (!source) return;
     setLastFocus(document.activeElement as HTMLElement | null);
     setBusyKind(kind);
     setPendingKind(kind);
@@ -211,12 +217,12 @@ export default function DemoPage() {
     setGuardState("inspecting");
     setGuardOpen(true);
     try {
-      const { unsignedXdr } = await buildDepositXdr(kind);
-      setPendingSignedXdr(unsignedXdr); // prepared (unsigned) xdr; we'll sign on continue
+      const unsignedXdr = await buildDepositXdr(kind, source);
+      setPendingSignedXdr(unsignedXdr);
       const result = await inspectTransaction(unsignedXdr, {
         network: "testnet",
         apiBase,
-        sourceAccount: store.publicKey,
+        sourceAccount: source,
         demoLabel: kind,
       });
       setGuardResult(result);
@@ -231,14 +237,22 @@ export default function DemoPage() {
   }
 
   async function continueToSign() {
-    if (!guardResult || guardState !== "ready" || !pendingSignedXdr || !store.secretKey) return;
+    if (!guardResult || guardState !== "ready" || !pendingSignedXdr) return;
     if (guardResult.decision === "BLOCK") return;
     if (guardResult.decision === "WARN" && !warnChecked) return;
     try {
       setBusyKind(pendingKind);
-      const tx = StellarSdk.TransactionBuilder.fromXDR(pendingSignedXdr, StellarSdk.Networks.TESTNET);
-      tx.sign(StellarSdk.Keypair.fromSecret(store.secretKey));
-      const hash = await submitSignedTx(rpcUrl, tx.toXDR());
+      let signedXdr: string;
+      if (mode === "wallet") {
+        if (!walletAddress) throw new Error("Wallet not connected.");
+        signedXdr = await signWithWallet(pendingSignedXdr, walletAddress);
+      } else {
+        if (!store.secretKey) throw new Error("Account not ready.");
+        const tx = StellarSdk.TransactionBuilder.fromXDR(pendingSignedXdr, StellarSdk.Networks.TESTNET);
+        tx.sign(StellarSdk.Keypair.fromSecret(store.secretKey));
+        signedXdr = tx.toXDR();
+      }
+      const hash = await submitSignedTx(rpcUrl, signedXdr);
       setGuardOpen(false);
       setToast({ message: "Deposited 10 USDC", tone: "success", txHash: hash });
       store.addLog({ message: `Deposited 10 USDC into ${pendingKind === "real" ? "Orbit Vault" : "Orbit Vault (copycat)"}`, txHash: hash });
@@ -277,8 +291,6 @@ export default function DemoPage() {
     isBuiltIn: c.isBuiltIn,
   }));
 
-  const ready = store.status === "ready";
-
   return (
     <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "var(--space-10) var(--space-6)" }}>
       <div style={{ display: "grid", gap: "var(--space-6)", maxWidth: 980 }}>
@@ -288,28 +300,50 @@ export default function DemoPage() {
           <p style={{ color: "var(--color-text-muted)", margin: 0 }}>Orbit Vault is a demo app on Stellar testnet. Proofmark checks every transaction before you sign it.</p>
         </div>
 
-        <AccountCard
-          status={store.status === "ready" ? "ready" : store.status === "failed" ? "failed" : "setting-up"}
-          address={store.publicKey ? short(store.publicKey) : undefined}
-          usdc={store.status === "ready" ? store.usdcBalance : undefined}
-          xlm={store.status === "ready" ? store.xlmBalance : undefined}
-          step={store.status === "failed" ? (store.errorStep ?? "setup") : ({ creating: "Creating a testnet account…", friendbot: "Getting test XLM…", trustline: "Adding Demo USDC…", funding: "Sending you 100 Demo USDC…", done: "Ready" } as const)[store.step]}
-        />
-        <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          {store.status === "failed" && (
-            <button type="button" className="btn btn-secondary" onClick={() => setup(false)}>Try again</button>
-          )}
-          {store.status !== "idle" && store.status !== "setting-up" && (
-            <button type="button" className="btn btn-ghost" onClick={() => { store.reset(); setTimeout(() => setup(true), 0); }}>Reset account</button>
+        <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "center" }}>
+          {mode === "throwaway" ? (
+            <button type="button" className="btn btn-secondary" onClick={onConnectWallet} disabled={walletBusy}>
+              {walletBusy ? "Connecting…" : "Use a real wallet instead"}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-ghost" onClick={() => { setMode("throwaway"); setWalletAddress(null); }}>
+              Use test account instead
+            </button>
           )}
         </div>
+
+        {mode === "wallet" ? (
+          <div className="card" style={{ padding: "var(--space-6)", display: "grid", gap: "var(--space-2)" }}>
+            <p style={{ fontWeight: "var(--weight-medium)", margin: 0 }}>Connected wallet</p>
+            <p className="mono" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>{walletAddress ? short(walletAddress) : "—"}</p>
+            <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>Deposits will be signed with this wallet.</p>
+          </div>
+        ) : (
+          <>
+            <AccountCard
+              status={store.status === "ready" ? "ready" : store.status === "failed" ? "failed" : "setting-up"}
+              address={store.publicKey ? short(store.publicKey) : undefined}
+              usdc={store.status === "ready" ? store.usdcBalance : undefined}
+              xlm={store.status === "ready" ? store.xlmBalance : undefined}
+              step={store.status === "failed" ? (store.errorStep ?? "setup") : ({ creating: "Creating a testnet account…", friendbot: "Getting test XLM…", trustline: "Adding Demo USDC…", funding: "Sending you 100 Demo USDC…", done: "Ready" } as const)[store.step]}
+            />
+            <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
+              {store.status === "failed" && (
+                <button type="button" className="btn btn-secondary" onClick={() => setup(false)}>Try again</button>
+              )}
+              {store.status !== "idle" && store.status !== "setting-up" && (
+                <button type="button" className="btn btn-ghost" onClick={() => { store.reset(); setTimeout(() => setup(true), 0); }}>Reset account</button>
+              )}
+            </div>
+          </>
+        )}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "var(--space-4)" }}>
           <VaultCard
             title="Orbit Vault"
             vaultBalance={store.vaultBalances[vaultId] ?? "0.00"}
             busy={busyKind === "real"}
-            disabled={!ready || !!busyKind || !vaultId}
+            disabled={!canDeposit || !!busyKind || !vaultId}
             onDeposit={() => onDeposit("real")}
           />
           <VaultCard
@@ -317,7 +351,7 @@ export default function DemoPage() {
             note="Same app, different contract code."
             vaultBalance={store.vaultBalances[copycatId] ?? "0.00"}
             busy={busyKind === "copycat"}
-            disabled={!ready || !!busyKind || !copycatId}
+            disabled={!canDeposit || !!busyKind || !copycatId}
             onDeposit={() => onDeposit("copycat")}
           />
         </div>
