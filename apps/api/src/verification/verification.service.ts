@@ -116,6 +116,14 @@ export class VerificationService {
       create: { network, contractId: trimmed, wasmHash: info.wasmHash, isBuiltIn: info.isBuiltIn } as any,
     });
     if (!info.wasmHash && info.isBuiltIn) await this.storeBuiltInVerdict(network, trimmed);
+    // A contract seen for the first time gets its checks run inside
+    // ensureWasmRecord, before this row exists, so no verdict was stored for
+    // it. Derive one now from the checks that already finished, instead of
+    // showing "Not verified" until a queued rebuild reports back.
+    if (info.wasmHash) {
+      const hasVerdict = await this.prisma.verdict.findFirst({ where: { network, contractId: contract.contractId } });
+      if (!hasVerdict) await this.refreshVerdict(network, contract.contractId, info.wasmHash);
+    }
     return { contractId: contract.contractId };
   }
 
