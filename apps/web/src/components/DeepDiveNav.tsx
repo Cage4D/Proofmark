@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 /** Sticky list that marks the panel currently in view. */
@@ -22,7 +23,7 @@ export function DeepDiveNav({ items, label }: { items: { id: string; label: stri
   return (
     <nav className="pm-sidenav" aria-label={label}>
       {items.map((item) => (
-        <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? "true" : undefined}>{item.label}</a>
+        <Link key={item.id} href={`#${item.id}`} aria-current={active === item.id ? "true" : undefined}>{item.label}</Link>
       ))}
     </nav>
   );

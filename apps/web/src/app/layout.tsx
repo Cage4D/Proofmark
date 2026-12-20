@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
+import { SkipLink } from "@/components/SkipLink";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { Toaster } from "@/components/Toast";
@@ -27,9 +29,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="pm-root">
         <Providers>
-          <a className="skip" href="#content">Skip to content</a>
+          <SkipLink />
           <Nav />
           <KeyboardShortcuts />
+          <SmoothScroll />
           <div id="content" tabIndex={-1}>{children}</div>
           <Footer />
           <Toaster />
