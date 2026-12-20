@@ -1,0 +1,125 @@
+# Proofmark
+
+Anyone about to use a Stellar app can see, **before signing**, whether the contract's code matches its published source.
+
+Proofmark resolves a contract (Registry name, contract ID, or code fingerprint), collects build proof (SEP-58 source rebuild + SEP-55 GitHub attestation + Stellar Expert validation), turns it into one plain verdict, and checks every contract a transaction touches before you sign it.
+
+## Who it's for
+
+- People signing Soroban transactions who want to know what code they are about to trust.
+- Wallet/app teams that want a before-you-sign check (`@proofmark/guard`) and a verification badge/API.
+
+## What works now
+
+- **Web app** (Next.js): home/search, contract detail, wasm detail, demo (throwaway account + real wallet toggle), Guard panel, docs/how pages.
+- **API** (NestJS + Prisma/Postgres): lookup, contract/wasm detail, verify, guard inspect/submitted, activity, demo config/fund, rebuild callback, badge, admin reseed.
+- **Shared contract**: `openapi/openapi.yaml` is the source of truth; shared Zod schemas in `packages/shared`.
+- **Contracts** (Rust/Soroban, unit-tested):
+  - `proofmark-verdicts` — admin allowlist, `record`, `get`, `require_level`, events, persistent TTL.
+  - `orbit-vault` — demo vault the honest flow verifies.
+  - `orbit-vault-copycat` — same surface, skims 1% of deposits to a fixed address (the dishonest case).
+
+## Unfinished / mocked
+
+- **Testnet contract IDs / tx hashes:** not deployed from this workspace yet (no fabricated IDs/hashes). Deploy with `pnpm contracts:deploy` once a wasm target is installed and a funded testnet key is in `.env.local`, then record IDs + 3 tx hashes under [Testnet IDs](#testnet-ids--tx-hashes).
+- **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
+- **Real verification depends on config:** Stellar RPC/Horizon, demo issuer secret, GitHub token/rebuild runner, and verifier keys are required for the full live flow.
+- **On-chain verdict writes:** wired into `refreshVerdict`, and skipped silently unless `VERDICTS_CONTRACT_ID` + `VERIFIER_SECRET` are set.
+
+## How to run (local)
+
+### Prerequisites
+
+- Node.js 22.12+
+- pnpm 10+
+- Docker (for Postgres)
+
+### Environment
+
+```sh
+cp apps/api/.env.example apps/api/.env
+```
+
+Key vars (no secrets committed): `DATABASE_URL`, `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`, `HORIZON_URL`, `DEMO_ISSUER_SECRET`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID`, `DEMO_TOKEN_ID`, `GITHUB_TOKEN`, `REBUILD_REPO`, `REBUILD_CALLBACK_SECRET`, `VERDICTS_CONTRACT_ID`, `VERIFIER_SECRET`.
+
+### One start command (real API + web)
+
+```sh
+pnpm setup && pnpm dev
+```
+
+`pnpm setup` installs deps, starts Postgres, builds `@proofmark/shared`, generates the Prisma client, pushes the schema, and seeds local rows. `pnpm dev` starts the API (`:4000`) and web (`:3000`).
+
+### Useful commands
+
+```sh
+pnpm dev:mock      # labelled mock: Prism static examples from openapi/openapi.yaml (:4010)
+pnpm dev:api       # NestJS API (:4000)
+pnpm dev:web       # Next.js web (:3000)
+pnpm test          # workspace tests (API unit tests + contract tests)
+pnpm typecheck     # workspace typecheck
+pnpm build         # workspace builds
+pnpm contracts:test    # cargo test across all three contracts
+pnpm contracts:deploy  # build + upload wasm, deploy to testnet
+```
+
+To use the mock instead of the real API:
+
+```sh
+pnpm dev:mock
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4010 pnpm dev:web
+```
+
+## API surface
+
+Base path `/v1`. `openapi/openapi.yaml` is authoritative.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v1/health` | Liveness + network |
+| GET | `/v1/lookup?q=` | Resolve name / contract ID / wasm hash |
+| GET | `/v1/contracts/:network/:id` | Contract detail + verdict |
+| GET | `/v1/wasm/:hash` | Wasm detail + checks |
+| POST | `/v1/verify` | Re-run the verification pipeline |
+| POST | `/v1/guard/inspect` | Check every contract a tx touches |
+| POST | `/v1/guard/submitted` | Record a signed tx outcome |
+| GET | `/v1/activity` | Recent verdicts/activity feed |
+| GET | `/v1/demo/config` | Demo addresses + balances |
+| POST | `/v1/demo/fund` | Friendbot-fund the demo account |
+| POST | `/v1/internal/rebuild-callback` | Rebuild runner callback (shared secret) |
+| GET | `/v1/badge/:id` | Verification badge SVG/JSON |
+| POST | `/v1/admin/reseed` | Re-seed demo rows (`x-admin-token`) |
+
+## Testnet IDs / tx hashes
+
+- `proofmark-verdicts` contract: _pending deployment_
+- `orbit-vault` contract: _pending deployment_
+- `orbit-vault-copycat` contract: _pending deployment_
+- Verdict record tx: _pending_
+- Real deposit tx: _pending_
+- Copycat deposit attempt tx: _pending_
+
+## Repo layout
+
+```text
+apps/api           NestJS API (Prisma/Postgres, Stellar RPC + Horizon)
+apps/web           Next.js web app
+packages/shared    Shared Zod schemas/types (dual CJS + types build)
+packages/guard     @proofmark/guard — before-you-sign check
+openapi/           OpenAPI contract (source of truth)
+contracts/         Soroban contracts: verdicts, orbit-vault, orbit-vault-copycat
+scripts/           deploy + source-archive + registry-publish helpers
+.github/workflows/ ci, rebuild, release-orbit-vault
+```
+
+## Notes
+
+- Testnet only for signing flows. Mainnet is read-only lookup.
+- Never commit secrets. Never log `VERIFIER_SECRET` or `DEMO_ISSUER_SECRET`.
+- If code and API spec disagree, update `openapi/openapi.yaml` first.
+- No invented verdicts: a contract with no positive proof resolves to `NONE`, not a guess.
+
+## Authors
+
+- OLaoluwa John Falade
+- Agboola Olamidipupo
