@@ -1,3 +1,6 @@
+@import "../../../../docs/design-system/tokens.css";
+@import "../../../../docs/design-system/components/bundle.css";
+
 /* App base and page layout. Parts (pm-*) come from docs/design-system/components/bundle.css.
    Colours, radii, type families and timings come from docs/design-system/tokens.css only. */
 

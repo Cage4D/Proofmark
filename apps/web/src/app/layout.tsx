@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import "../../../../docs/design-system/tokens.css";
-import "../../../../docs/design-system/components/bundle.css";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Nav } from "@/components/Nav";
