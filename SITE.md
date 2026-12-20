@@ -140,6 +140,7 @@ Tools: **GSAP** (`@gsap/react`, ScrollTrigger, SplitText where used) and **Lenis
 - 20 Dec: "Same button. Different code." shows its **results already loaded**, never "Checking…" on scroll. Moment 2 is dropped.
 - 20 Dec: nothing on the page may **trap scrolling**. Only a panel that really scrolls by itself (the Guard's list) gets `data-lenis-prevent`.
 - 20 Dec: the highlighted heading's lines must **not overlap**; leave a small gap between the highlight bars.
+- 20 Dec: the code hand's fingers must look **complete**, like the person's hand. The source picture cuts three of them off in a flat line, so their tips are finished in `hands-data.ts`; the approved still keeps the old cut.
 
 ## 11. Skills, in order
 
