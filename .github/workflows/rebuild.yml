@@ -17,6 +17,8 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CALLBACK_URL: ${{ vars.REBUILD_CALLBACK_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -34,8 +36,9 @@ jobs:
       - name: Post result to API
         if: env.CALLBACK_URL != ''
         env:
-          CALLBACK_URL: ${{ vars.REBUILD_CALLBACK_URL }}
           CALLBACK_SECRET: ${{ secrets.REBUILD_CALLBACK_SECRET }}
+          CHECK_ID: ${{ inputs.checkId }}
+          WASM_HASH: ${{ inputs.wasmHash }}
         run: |
           node - <<'JS'
           const fs = require("fs");
@@ -61,6 +64,3 @@ jobs:
             if (!res.ok) { console.error(await res.text()); process.exit(1); }
           });
           JS
-        env:
-          CHECK_ID: ${{ inputs.checkId }}
-          WASM_HASH: ${{ inputs.wasmHash }}
