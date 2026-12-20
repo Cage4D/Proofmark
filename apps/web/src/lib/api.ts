@@ -8,12 +8,14 @@ import {
   HealthResponse,
   LookupResponse,
   VerifyResponse,
+  WasmResponse,
   type ActivityItem,
   type ContractDetail,
   type DemoConfig,
   type GuardResult,
   type Health,
   type LookupResult,
+  type WasmDetail,
 } from "@proofmark/shared";
 import type { z } from "zod";
 
@@ -68,4 +70,6 @@ export const api = {
     request("/v1/guard/inspections/" + encodeURIComponent(id) + "/submitted", GuardSubmittedResponse, { method: "POST", body: JSON.stringify({ txHash }) }).then((r) => r.data),
   demoFund: (address: string) => request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ address }) }).then((r) => r.data),
   getDemoConfig: () => request<{ data: DemoConfig }>("/v1/demo/config", DemoConfigResponse).then((r) => r.data),
+  getWasm: (network: string, hash: string) =>
+    request<{ data: WasmDetail }>(`/v1/wasm/${network}/${encodeURIComponent(hash)}`, WasmResponse).then((r) => r.data),
 };

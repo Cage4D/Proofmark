@@ -610,6 +610,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
+  /v1/wasm/{network}/{hash}:
+    get:
+      summary: Get code fingerprint details
+      parameters:
+        - name: network
+          in: path
+          required: true
+          schema: { type: string, enum: [testnet] }
+        - name: hash
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: WASM/code fingerprint detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [wasm, verdict, checks, contracts]
+                    properties:
+                      wasm:
+                        $ref: "#/components/schemas/WasmInfo"
+                      verdict:
+                        $ref: "#/components/schemas/Verdict"
+                      checks:
+                        type: array
+                        items: { $ref: "#/components/schemas/Check" }
+                      contracts:
+                        type: array
+                        items: { $ref: "#/components/schemas/ContractInfo" }
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
   /v1/activity:
     get:
       tags: [activity]

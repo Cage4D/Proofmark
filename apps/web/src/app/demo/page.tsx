@@ -295,11 +295,14 @@ export default function DemoPage() {
           xlm={store.status === "ready" ? store.xlmBalance : undefined}
           step={store.status === "failed" ? (store.errorStep ?? "setup") : ({ creating: "Creating a testnet account…", friendbot: "Getting test XLM…", trustline: "Adding Demo USDC…", funding: "Sending you 100 Demo USDC…", done: "Ready" } as const)[store.step]}
         />
-        {store.status === "failed" && (
-          <div>
+        <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
+          {store.status === "failed" && (
             <button type="button" className="btn btn-secondary" onClick={() => setup(false)}>Try again</button>
-          </div>
-        )}
+          )}
+          {store.status !== "idle" && store.status !== "setting-up" && (
+            <button type="button" className="btn btn-ghost" onClick={() => { store.reset(); setTimeout(() => setup(true), 0); }}>Reset account</button>
+          )}
+        </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "var(--space-4)" }}>
           <VaultCard

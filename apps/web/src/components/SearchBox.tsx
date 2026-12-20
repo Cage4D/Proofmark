@@ -142,10 +142,10 @@ export function SearchBox({
           })}
           {!loading && results?.kind === "not_found" && <p style={{ margin: 0, padding: "10px 12px", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>No match on testnet.</p>}
           {!loading && results?.kind === "invalid" && <p style={{ margin: 0, padding: "10px 12px", color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>That doesn&apos;t look like a Registry name, contract ID or code fingerprint.</p>}
-          {!loading && results?.kind === "wasm" && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(value)} style={{ width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "transparent", border: "none", color: "inherit", cursor: "pointer" }}>
+          {!loading && results?.kind === "wasm" && results.wasmHash && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { router.push(`/w/${results.network ?? "testnet"}/${results.wasmHash}`); setOpen(false); }} style={{ width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "transparent", border: "none", color: "inherit", cursor: "pointer" }}>
               <span style={{ fontSize: "var(--text-sm)" }}>Code fingerprint found</span>
-              <span className="muted" style={{ fontSize: "var(--text-xs)", display: "block" }}>Press Enter to view details</span>
+              <span className="muted" style={{ fontSize: "var(--text-xs)", display: "block" }}>{shortId(results.wasmHash)}</span>
             </button>
           )}
         </div>

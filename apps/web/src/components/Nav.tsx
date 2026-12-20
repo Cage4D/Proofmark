@@ -25,6 +25,8 @@ export function Nav() {
           Proofmark
         </Link>
         <nav aria-label="Primary" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+          <Link href="/docs" className="btn btn-ghost">Docs</Link>
+          <Link href="/how" className="btn btn-ghost">How we verify</Link>
           <button type="button" className="btn btn-ghost" onClick={onSearchClick} aria-label="Search" title="Search" style={{ paddingInline: 10 }}>
             <MagnifyingGlass size={20} aria-hidden="true" />
           </button>

@@ -60,6 +60,13 @@ export const ContractDetail = z.object({
   sharedWith: z.array(ContractInfo).optional(),
 });
 
+export const WasmDetail = z.object({
+  wasm: WasmInfo,
+  verdict: Verdict,
+  checks: z.array(Check),
+  contracts: z.array(ContractInfo),
+});
+
 export const LookupResult = z.object({
   kind: z.enum(["contract", "wasm", "many", "not_found", "invalid"]),
   network: Network.optional(),
@@ -115,6 +122,7 @@ export const DemoConfig = z.object({
 export const HealthResponse = z.object({ data: Health });
 export const LookupResponse = z.object({ data: LookupResult });
 export const ContractResponse = z.object({ data: ContractDetail });
+export const WasmResponse = z.object({ data: WasmDetail });
 export const VerifyResponse = z.object({
   data: z.object({
     status: z.enum(["queued", "running", "complete"]),
@@ -138,6 +146,7 @@ export type Check = z.infer<typeof Check>;
 export type WasmInfo = z.infer<typeof WasmInfo>;
 export type ContractInfo = z.infer<typeof ContractInfo>;
 export type ContractDetail = z.infer<typeof ContractDetail>;
+export type WasmDetail = z.infer<typeof WasmDetail>;
 export type LookupResult = z.infer<typeof LookupResult>;
 export type GuardContract = z.infer<typeof GuardContract>;
 export type GuardResult = z.infer<typeof GuardResult>;

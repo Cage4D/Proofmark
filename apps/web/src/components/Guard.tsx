@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import { VerdictPill, type VerdictLevel } from "./VerdictPill";
 import { Skeleton } from "./States";
 import { WarningCircle } from "@phosphor-icons/react";
@@ -134,7 +135,7 @@ export function GuardPanel({
 
       {state === "ready" && (
         <div style={{ padding: "16px 24px", borderTop: "1px solid var(--color-border)", display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
-          <span />
+          <Link href="/how" style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>How Proofmark checks this</Link>
           <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
             {decision === "OK" && <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>}
             {decision === "OK" && <button type="button" className="btn btn-primary" onClick={onContinue} ref={primaryRef}>Continue to sign</button>}

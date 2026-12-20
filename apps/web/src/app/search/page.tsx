@@ -33,6 +33,9 @@ function SearchInner() {
     if (lookup.data?.kind === "contract" && lookup.data.contractId) {
       router.replace(`/c/${lookup.data.network ?? "testnet"}/${lookup.data.contractId}`);
     }
+    if (lookup.data?.kind === "wasm" && lookup.data.wasmHash) {
+      router.replace(`/w/${lookup.data.network ?? "testnet"}/${lookup.data.wasmHash}`);
+    }
   }, [lookup.data, router]);
 
   return (
