@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, SetMetadata } from "@nestjs/common";
+import { CanActivate, ExecutionContext, Inject, Injectable, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { ApiError } from "./api-error";
@@ -21,7 +21,7 @@ const PRUNE_THRESHOLD = 1000;
 export class RateLimitGuard implements CanActivate {
   private readonly buckets = new Map<string, number[]>();
 
-  constructor(private readonly reflector: Reflector) {}
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
     const options = this.reflector.getAllAndOverride<RateLimitOptions | undefined>(RATE_LIMIT_KEY, [
@@ -88,14 +88,7 @@ export class RateLimitGuard implements CanActivate {
 }
 
 function extractClientIp(req: Request): string {
-  const forwarded = req.headers?.["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
-  }
-  if (Array.isArray(forwarded) && forwarded[0]) {
-    return forwarded[0].split(",")[0].trim();
-  }
-  return req.ip || req.socket?.remoteAddress || "unknown";
+  return req.ip || "unknown";
 }
 
 function extractBodyAddress(body: unknown): string | null {

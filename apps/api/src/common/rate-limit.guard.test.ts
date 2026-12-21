@@ -1,8 +1,15 @@
-import type { ExecutionContext } from "@nestjs/common";
-import type { Reflector } from "@nestjs/core";
+import "reflect-metadata";
+import { IncomingMessage, ServerResponse } from "node:http";
+import type { Socket } from "node:net";
+import { PassThrough } from "node:stream";
+import { Controller, type ExecutionContext, Module, Post } from "@nestjs/common";
+import { APP_GUARD, NestFactory, type Reflector } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api-error";
-import { RateLimitGuard, type RateLimitOptions } from "./rate-limit.guard";
+import { ApiExceptionFilter } from "./api-exception.filter";
+import { RateLimit, RateLimitGuard, type RateLimitOptions } from "./rate-limit.guard";
+import { configureTrustProxy } from "./trust-proxy";
 
 function makeContext(req: { ip?: string; headers?: Record<string, string>; body?: Record<string, unknown> }): ExecutionContext {
   return {
@@ -113,13 +120,114 @@ describe("RateLimitGuard", () => {
     expect(guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR1" } }))).toBe(true);
   });
 
-  it("uses the first IP from x-forwarded-for when present", () => {
+  it("ignores x-forwarded-for directly in the guard and uses req.ip only", () => {
     const guard = makeGuard({ bucket: "verify", limit: 1, windowMs: 60_000 });
     expect(
-      guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "203.0.113.5, 10.0.0.1" } })),
+      guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "198.51.100.1" } })),
     ).toBe(true);
     expect(() =>
-      guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "203.0.113.5" } })),
+      guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "198.51.100.2" } })),
     ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
+  });
+});
+
+@Controller("test-limit")
+class TestRateLimitController {
+  @Post()
+  @RateLimit({ bucket: "test-proxy", limit: 2, windowMs: 60_000 })
+  handle() {
+    return { ok: true };
+  }
+}
+
+@Module({
+  controllers: [TestRateLimitController],
+  providers: [{ provide: APP_GUARD, useClass: RateLimitGuard }],
+})
+class TestRateLimitModule {}
+
+async function dispatchPost(
+  app: NestExpressApplication,
+  opts: { remoteAddress: string; forwardedFor?: string },
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const expressApp = app.getHttpAdapter().getInstance();
+  const socketStream = new PassThrough();
+  const socket = Object.assign(socketStream, {
+    remoteAddress: opts.remoteAddress,
+  }) as unknown as Socket;
+
+  const req = new IncomingMessage(socket);
+  req.method = "POST";
+  req.url = "/test-limit";
+  req.headers = {
+    host: "127.0.0.1",
+    "content-length": "0",
+    ...(opts.forwardedFor ? { "x-forwarded-for": opts.forwardedFor } : {}),
+  };
+
+  const chunks: Buffer[] = [];
+  socketStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+
+  const res = new ServerResponse(req);
+  res.assignSocket(socket);
+
+  return await new Promise((resolve, reject) => {
+    res.on("error", reject);
+    res.on("finish", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const sep = raw.indexOf("\r\n\r\n");
+      const text = sep >= 0 ? raw.slice(sep + 4) : raw;
+      const body = text.trim() ? (JSON.parse(text) as Record<string, unknown>) : {};
+      resolve({ status: res.statusCode, body });
+    });
+
+    expressApp(req, res);
+    req.push(null);
+  });
+}
+
+describe("RateLimitGuard trust proxy integration", () => {
+  async function createApp(trustProxyHops: number): Promise<NestExpressApplication> {
+    const app = await NestFactory.create<NestExpressApplication>(TestRateLimitModule, { logger: false });
+    configureTrustProxy(app, trustProxyHops);
+    app.useGlobalFilters(new ApiExceptionFilter());
+    await app.init();
+    return app;
+  }
+
+  it("limits by socket IP when trust proxy is off even with random X-Forwarded-For headers", async () => {
+    const app = await createApp(0);
+    try {
+      const r1 = await dispatchPost(app, { remoteAddress: "10.0.0.50", forwardedFor: "198.51.100.1" });
+      const r2 = await dispatchPost(app, { remoteAddress: "10.0.0.50", forwardedFor: "198.51.100.2" });
+      const r3 = await dispatchPost(app, { remoteAddress: "10.0.0.50", forwardedFor: "198.51.100.3" });
+
+      expect(r1.status).toBe(201);
+      expect(r2.status).toBe(201);
+      expect(r3.status).toBe(429);
+      expect(r3.body).toMatchObject({ error: { code: "RATE_LIMITED" } });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("uses the client IP appended by the proxy when TRUST_PROXY=1 and ignores spoofed leftmost values", async () => {
+    const app = await createApp(1);
+    try {
+      // Spoofed leftmost XFF changes on every call, but the proxy appends the same real client IP (203.0.113.5).
+      const r1 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.1, 203.0.113.5" });
+      const r2 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.2, 203.0.113.5" });
+      const r3 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.3, 203.0.113.5" });
+      // A different real client IP appended by the proxy gets its own bucket.
+      const r4 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.3, 203.0.113.6" });
+
+      expect(r1.status).toBe(201);
+      expect(r2.status).toBe(201);
+      expect(r3.status).toBe(429);
+      expect(r3.body).toMatchObject({ error: { code: "RATE_LIMITED" } });
+      expect(r4.status).toBe(201);
+    } finally {
+      await app.close();
+    }
   });
 });
