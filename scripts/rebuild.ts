@@ -19,11 +19,12 @@
  *   pnpm worker:rebuild --check <checkId>
  */
 import { spawnSync } from "node:child_process";
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as StellarSdk from "@stellar/stellar-sdk";
+import { sha256Hex } from "../apps/api/src/domain/hash";
 import { parseContractMeta, parseMetaEntriesFromWasm } from "../apps/api/src/domain/meta";
 import { buildInvocationArgs, isMultiArchManifest, pickBuiltWasm, replayMetaEntries, validateSep58 } from "../apps/api/src/domain/sep58";
 
@@ -34,6 +35,7 @@ const STEP_TIMEOUT_MS = 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const MAX_LOG_LINES = 200;
 const MAX_LOG_LINE_LENGTH = 500;
+const MAX_SPAWN_BUFFER_BYTES = 64 * 1024 * 1024;
 
 export type RebuildStatus = "PASSED" | "FAILED" | "ERROR";
 
@@ -57,9 +59,7 @@ export type RunRebuildOptions = {
   onLog?: (line: string) => void;
 };
 
-function sha256Hex(data: Buffer): string {
-  return createHash("sha256").update(data).digest("hex");
-}
+type StepOutcome<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 function rpcUrlFor(network: "testnet" | "mainnet"): string {
   if (network === "mainnet") return MAINNET_RPC;
@@ -138,9 +138,128 @@ async function verifyPinnedImage(image: string): Promise<{ ok: true } | { ok: fa
 }
 
 function run(cmd: string, args: string[], timeout: number): { ok: boolean; stdout: string; stderr: string; error?: string } {
-  const res = spawnSync(cmd, args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
+  const res = spawnSync(cmd, args, { encoding: "utf8", timeout, maxBuffer: MAX_SPAWN_BUFFER_BYTES });
   if (res.error) return { ok: false, stdout: res.stdout ?? "", stderr: res.stderr ?? "", error: res.error.message };
   return { ok: res.status === 0, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
+}
+
+async function fetchOnChainWasm(network: "testnet" | "mainnet", originalHash: string, log: RunnerLog): Promise<StepOutcome<Buffer>> {
+  const rpcUrl = rpcUrlFor(network);
+  const server = new StellarSdk.rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
+  let wasm: Buffer;
+  try {
+    wasm = await server.getContractWasmByHash(Buffer.from(originalHash, "hex"));
+  } catch (e) {
+    log.line(`fetch wasm failed: ${e instanceof Error ? e.message : String(e)}`);
+    return { ok: false, reason: "wasm_not_found" };
+  }
+  if (sha256Hex(wasm) !== originalHash) {
+    log.line("RPC returned Wasm whose SHA-256 does not equal the requested hash.");
+    return { ok: false, reason: "wasm_hash_mismatch" };
+  }
+  log.line(`Fetched ${originalHash} (${wasm.length} bytes) from ${network}.`);
+  return { ok: true, value: wasm };
+}
+
+async function obtainSourceArchive(
+  archiveDest: string,
+  sourceSha256: string,
+  sourceUri: string | null,
+  localArchivePath: string | undefined,
+  log: RunnerLog,
+): Promise<StepOutcome<void>> {
+  if (localArchivePath) {
+    writeFileSync(archiveDest, readFileSync(localArchivePath));
+    log.line(`Using local archive ${localArchivePath}.`);
+  } else {
+    if (!sourceUri) {
+      log.line("No source_uri in metadata and no local archive supplied.");
+      return { ok: false, reason: "source_unavailable" };
+    }
+    if (!/^https:\/\//i.test(sourceUri)) {
+      log.line("source_uri must be an https URL.");
+      return { ok: false, reason: "source_uri_not_https" };
+    }
+    let res: Response;
+    try {
+      res = await fetch(sourceUri, { redirect: "follow" });
+    } catch (e) {
+      log.line(`download failed: ${e instanceof Error ? e.message : String(e)}`);
+      return { ok: false, reason: "source_download_failed" };
+    }
+    if (!res.ok) {
+      log.line(`download failed: HTTP ${res.status} from ${sourceUri}`);
+      return { ok: false, reason: "source_download_failed" };
+    }
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > MAX_ARCHIVE_BYTES) {
+      log.line(`archive too large: ${bytes.length} bytes`);
+      return { ok: false, reason: "source_too_large" };
+    }
+    writeFileSync(archiveDest, bytes);
+    log.line(`Downloaded ${bytes.length} bytes from ${sourceUri}.`);
+  }
+
+  const archiveSha = sha256Hex(readFileSync(archiveDest));
+  if (archiveSha !== sourceSha256) {
+    log.line(`archive sha256 ${archiveSha} does not match recorded source_sha256 ${sourceSha256}`);
+    return { ok: false, reason: "source_archive_mismatch" };
+  }
+  log.line(`Source archive matches source_sha256 ${sourceSha256}.`);
+  return { ok: true, value: undefined };
+}
+
+function extractSafeArchive(archivePath: string, workDir: string, log: RunnerLog): StepOutcome<string> {
+  const listing = run("tar", ["-tvzf", archivePath], STEP_TIMEOUT_MS);
+  if (!listing.ok) {
+    log.line("archive is not a readable .tar.gz");
+    return { ok: false, reason: "source_archive_unreadable" };
+  }
+  const verboseLines = listing.stdout.split("\n").filter(Boolean);
+  if (verboseLines.some((l) => /^[lh]/.test(l.trimStart()))) {
+    log.line("archive contains links; refusing to extract.");
+    return { ok: false, reason: "source_archive_has_links" };
+  }
+  const names = run("tar", ["-tzf", archivePath], STEP_TIMEOUT_MS);
+  const entriesInArchive = names.stdout.split("\n").filter(Boolean).map((n) => n.replace(/^\.\//, "").replace(/\/+$/, ""));
+  const tops = new Set(entriesInArchive.map((n) => n.split("/")[0]));
+  const unsafe = entriesInArchive.some((n) => n.startsWith("/") || n.split("/").some((seg) => seg === ".."));
+  if (!names.ok || entriesInArchive.length === 0 || tops.size !== 1 || unsafe) {
+    log.line("archive must contain a single top-level directory and no '..' or absolute paths.");
+    return { ok: false, reason: "source_archive_layout" };
+  }
+  const topDir = [...tops][0];
+  const extractDir = join(workDir, "source");
+  mkdirSync(extractDir);
+  const extracted = run("tar", ["-xzf", archivePath, "-C", extractDir, "--no-same-owner", "--no-same-permissions"], STEP_TIMEOUT_MS);
+  if (!extracted.ok) {
+    log.line(`extract failed: ${extracted.stderr.slice(0, 300)}`);
+    return { ok: false, reason: "source_extract_failed" };
+  }
+  const srcDir = join(extractDir, topDir);
+  if (!statSync(srcDir).isDirectory()) {
+    log.line("top-level archive entry is not a directory.");
+    return { ok: false, reason: "source_archive_layout" };
+  }
+  // The image's build user may differ from the host user that extracted the
+  // archive; cargo needs to write target/ inside the mounted source.
+  const chmod = run("chmod", ["-R", "a+rwX", srcDir], STEP_TIMEOUT_MS);
+  if (!chmod.ok) {
+    log.line(`chmod failed: ${chmod.stderr.slice(0, 200)}`);
+    return { ok: false, reason: "source_extract_failed" };
+  }
+  return { ok: true, value: srcDir };
+}
+
+function resolveImageToolchain(image: string, log: RunnerLog): StepOutcome<string> {
+  const toolchainRes = run("docker", ["run", "--rm", "--entrypoint", "rustup", image, "default"], STEP_TIMEOUT_MS);
+  const toolchain = toolchainRes.stdout.trim().split(/\s+/)[0];
+  if (!toolchainRes.ok || !toolchain) {
+    log.line(`could not resolve toolchain: ${(toolchainRes.error ?? toolchainRes.stderr).slice(0, 300)}`);
+    return { ok: false, reason: "toolchain_resolve_failed" };
+  }
+  log.line(`Toolchain: ${toolchain}`);
+  return { ok: true, value: toolchain };
 }
 
 /**
@@ -169,23 +288,10 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
   });
 
   try {
-    // 1. The code that is live on-chain.
-    const server = new StellarSdk.rpc.Server(rpcUrlFor(network), { allowHttp: rpcUrlFor(network).startsWith("http://") });
-    let wasm: Buffer;
-    try {
-      wasm = await server.getContractWasmByHash(Buffer.from(originalHash, "hex"));
-    } catch (e) {
-      log.line(`fetch wasm failed: ${e instanceof Error ? e.message : String(e)}`);
-      return finish("ERROR", { reason: "wasm_not_found" });
-    }
-    if (sha256Hex(wasm) !== originalHash) {
-      log.line("RPC returned Wasm whose SHA-256 does not equal the requested hash.");
-      return finish("ERROR", { reason: "wasm_hash_mismatch" });
-    }
-    log.line(`Fetched ${originalHash} (${wasm.length} bytes) from ${network}.`);
+    const fetched = await fetchOnChainWasm(network, originalHash, log);
+    if (!fetched.ok) return finish("ERROR", { reason: fetched.reason });
 
-    // 2. Build metadata (SEP-58).
-    const entries = parseMetaEntriesFromWasm(wasm);
+    const entries = parseMetaEntriesFromWasm(fetched.value);
     const parsed = parseContractMeta(entries);
     const validation = validateSep58(parsed);
     log.line(`Contract metadata entries: ${entries.map((e) => e.key).join(", ") || "(none)"}`);
@@ -198,7 +304,6 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
     sourceSha256 = build.source_sha256;
     sourceUri = build.source_uri;
 
-    // 3. The image must be a single-architecture manifest pinned by digest.
     const pinned = await verifyPinnedImage(image);
     if (!pinned.ok) {
       log.line(pinned.detail);
@@ -206,102 +311,23 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
     }
     log.line(`Image digest verified as a single-architecture manifest: ${image}`);
 
-    // 4. Obtain the source archive and check it against source_sha256.
     workDir = mkdtempSync(join(tmpdir(), "proofmark-rebuild-"));
     const archivePath = join(workDir, "source.tar.gz");
-    if (opts.archivePath) {
-      writeFileSync(archivePath, readFileSync(opts.archivePath));
-      log.line(`Using local archive ${opts.archivePath}.`);
-    } else {
-      if (!sourceUri) {
-        log.line("No source_uri in metadata and no local archive supplied.");
-        return finish("ERROR", { reason: "source_unavailable" });
-      }
-      if (!/^https:\/\//i.test(sourceUri)) {
-        log.line("source_uri must be an https URL.");
-        return finish("ERROR", { reason: "source_uri_not_https" });
-      }
-      let res: Response;
-      try {
-        res = await fetch(sourceUri, { redirect: "follow" });
-      } catch (e) {
-        log.line(`download failed: ${e instanceof Error ? e.message : String(e)}`);
-        return finish("ERROR", { reason: "source_download_failed" });
-      }
-      if (!res.ok) {
-        log.line(`download failed: HTTP ${res.status} from ${sourceUri}`);
-        return finish("ERROR", { reason: "source_download_failed" });
-      }
-      const bytes = Buffer.from(await res.arrayBuffer());
-      if (bytes.length > MAX_ARCHIVE_BYTES) {
-        log.line(`archive too large: ${bytes.length} bytes`);
-        return finish("ERROR", { reason: "source_too_large" });
-      }
-      writeFileSync(archivePath, bytes);
-      log.line(`Downloaded ${bytes.length} bytes from ${sourceUri}.`);
-    }
-    const archiveSha = sha256Hex(readFileSync(archivePath));
-    if (archiveSha !== sourceSha256) {
-      log.line(`archive sha256 ${archiveSha} does not match recorded source_sha256 ${sourceSha256}`);
-      return finish("ERROR", { reason: "source_archive_mismatch" });
-    }
-    log.line(`Source archive matches source_sha256 ${sourceSha256}.`);
+    const archive = await obtainSourceArchive(archivePath, sourceSha256, sourceUri, opts.archivePath, log);
+    if (!archive.ok) return finish("ERROR", { reason: archive.reason });
 
-    // 5. Extract it: one top-level directory, no links, no path escapes.
-    const listing = run("tar", ["-tvzf", archivePath], STEP_TIMEOUT_MS);
-    if (!listing.ok) {
-      log.line("archive is not a readable .tar.gz");
-      return finish("ERROR", { reason: "source_archive_unreadable" });
-    }
-    const verboseLines = listing.stdout.split("\n").filter(Boolean);
-    if (verboseLines.some((l) => /^[lh]/.test(l.trimStart()))) {
-      log.line("archive contains links; refusing to extract.");
-      return finish("ERROR", { reason: "source_archive_has_links" });
-    }
-    const names = run("tar", ["-tzf", archivePath], STEP_TIMEOUT_MS);
-    const entriesInArchive = names.stdout.split("\n").filter(Boolean).map((n) => n.replace(/^\.\//, "").replace(/\/+$/, ""));
-    const tops = new Set(entriesInArchive.map((n) => n.split("/")[0]));
-    const unsafe = entriesInArchive.some((n) => n.startsWith("/") || n.split("/").some((seg) => seg === ".."));
-    if (!names.ok || entriesInArchive.length === 0 || tops.size !== 1 || unsafe) {
-      log.line("archive must contain a single top-level directory and no '..' or absolute paths.");
-      return finish("ERROR", { reason: "source_archive_layout" });
-    }
-    const topDir = [...tops][0];
-    const extractDir = join(workDir, "source");
-    mkdirSync(extractDir);
-    const extracted = run("tar", ["-xzf", archivePath, "-C", extractDir, "--no-same-owner", "--no-same-permissions"], STEP_TIMEOUT_MS);
-    if (!extracted.ok) {
-      log.line(`extract failed: ${extracted.stderr.slice(0, 300)}`);
-      return finish("ERROR", { reason: "source_extract_failed" });
-    }
-    const srcDir = join(extractDir, topDir);
-    if (!statSync(srcDir).isDirectory()) {
-      log.line("top-level archive entry is not a directory.");
-      return finish("ERROR", { reason: "source_archive_layout" });
-    }
-    // The image's build user may differ from the host user that extracted the
-    // archive; cargo needs to write target/ inside the mounted source.
-    const chmod = run("chmod", ["-R", "a+rwX", srcDir], STEP_TIMEOUT_MS);
-    if (!chmod.ok) {
-      log.line(`chmod failed: ${chmod.stderr.slice(0, 200)}`);
-      return finish("ERROR", { reason: "source_extract_failed" });
-    }
+    const extracted = extractSafeArchive(archivePath, workDir, log);
+    if (!extracted.ok) return finish("ERROR", { reason: extracted.reason });
+    const srcDir = extracted.value;
 
-    // 6. Resolve the image's rust toolchain so rustup cannot switch mid-build.
-    const toolchainRes = run("docker", ["run", "--rm", "--entrypoint", "rustup", image, "default"], STEP_TIMEOUT_MS);
-    const toolchain = toolchainRes.stdout.trim().split(/\s+/)[0];
-    if (!toolchainRes.ok || !toolchain) {
-      log.line(`could not resolve toolchain: ${(toolchainRes.error ?? toolchainRes.stderr).slice(0, 300)}`);
-      return finish("ERROR", { reason: "toolchain_resolve_failed" });
-    }
-    log.line(`Toolchain: ${toolchain}`);
+    const toolchain = resolveImageToolchain(image, log);
+    if (!toolchain.ok) return finish("ERROR", { reason: toolchain.reason });
 
-    // 7. Replay the recorded invocation in the pinned image.
     const invocation = buildInvocationArgs(build, replayMetaEntries(entries));
     log.line(`docker run ${image} ${invocation.join(" ")}`);
     const built = run(
       "docker",
-      ["run", "--rm", "-v", `${srcDir}:/source`, "-w", "/source", "-e", `RUSTUP_TOOLCHAIN=${toolchain}`, image, ...invocation],
+      ["run", "--rm", "-v", `${srcDir}:/source`, "-w", "/source", "-e", `RUSTUP_TOOLCHAIN=${toolchain.value}`, image, ...invocation],
       BUILD_TIMEOUT_MS,
     );
     log.line(built.stdout);
@@ -311,9 +337,7 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
       return finish("ERROR", { reason: "build_failed" });
     }
 
-    // 8. Compare the rebuilt Wasm hash with the on-chain hash.
-    const relPaths = listFiles(srcDir);
-    const builtWasm = pickBuiltWasm(relPaths);
+    const builtWasm = pickBuiltWasm(listFiles(srcDir));
     if (!builtWasm) {
       log.line("could not find a single release .wasm in the build output.");
       return finish("ERROR", { reason: "wasm_not_found" });
@@ -390,7 +414,7 @@ export async function postRebuildCallback(callbackUrl: string, secret: string, p
   }
 }
 
-function parseArgs(argv: string[]): Record<string, string> {
+export function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];

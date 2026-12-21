@@ -22,6 +22,10 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 const ROOT = resolve(import.meta.dirname, "..");
 const RPC = "https://soroban-testnet.stellar.org";
 const PASSPHRASE = "Test SDF Network ; September 2015";
+const WASM_TARGETS = ["wasm32v1-none", "wasm32-unknown-unknown"] as const;
+const CONFIRM_POLL_ATTEMPTS = 60;
+const CONFIRM_POLL_INTERVAL_MS = 1000;
+const TX_TIMEOUT_SECONDS = 60;
 
 function loadLocalEnv() {
   const file = resolve(ROOT, ".env.local");
@@ -50,11 +54,11 @@ const adminAddress = process.env.STELLAR_ADMIN_ADDRESS ?? source.publicKey();
 
 function wasmPath(name: string): string {
   const dir = name === "proofmark-verdicts" ? "verdicts" : name;
-  for (const target of ["wasm32v1-none", "wasm32-unknown-unknown"]) {
+  for (const target of WASM_TARGETS) {
     const p = resolve(ROOT, `contracts/${dir}/target/${target}/release/${name === "proofmark-verdicts" ? "proofmark_verdicts" : name.replace(/-/g, "_")}.wasm`);
     if (existsSync(p)) return p;
   }
-  for (const target of ["wasm32v1-none", "wasm32-unknown-unknown"]) {
+  for (const target of WASM_TARGETS) {
     const p = resolve(ROOT, `contracts/${name}/target/${target}/release/${name}.wasm`);
     if (existsSync(p)) return p;
   }
@@ -62,11 +66,11 @@ function wasmPath(name: string): string {
 }
 
 async function waitFor(txHash: string) {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < CONFIRM_POLL_ATTEMPTS; i++) {
     const res = await server.getTransaction(txHash);
     if (res.status === "SUCCESS") return res;
     if (res.status === "FAILED") throw new Error(`transaction ${txHash} failed`);
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, CONFIRM_POLL_INTERVAL_MS));
   }
   throw new Error(`transaction ${txHash} timed out`);
 }
@@ -89,7 +93,7 @@ async function uploadWasm(name: string): Promise<string> {
   const account = await server.getAccount(source.publicKey());
   const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(StellarSdk.Operation.uploadContractWasm({ wasm }))
-    .setTimeout(60)
+    .setTimeout(TX_TIMEOUT_SECONDS)
     .build();
   const res = await send(tx);
   if (res.status !== "SUCCESS") throw new Error(`upload failed: ${JSON.stringify(res)}`);
@@ -104,7 +108,7 @@ async function createContract(wasmHash: string, constructorArgs: StellarSdk.xdr.
   const op = StellarSdk.Operation.createCustomContract({ wasmHash: Buffer.from(wasmHash, "hex"), constructorArgs, address: StellarSdk.Address.fromString(source.publicKey()) });
   const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(op)
-    .setTimeout(60)
+    .setTimeout(TX_TIMEOUT_SECONDS)
     .build();
   const res = await send(tx);
   const created = (res as unknown as { returnValue?: StellarSdk.xdr.ScVal }).returnValue;
@@ -122,7 +126,7 @@ async function deployStellarAsset(issuerAddress: string): Promise<string> {
     const account = await server.getAccount(source.publicKey());
     const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
       .addOperation(StellarSdk.Operation.createStellarAssetContract({ asset }))
-      .setTimeout(60)
+      .setTimeout(TX_TIMEOUT_SECONDS)
       .build();
     await send(tx);
     console.log(`demo-usdc SAC deployed: ${contractId}`);
@@ -137,7 +141,7 @@ async function addVerifier(verdicts: string, verifier: string) {
   const account = await server.getAccount(source.publicKey());
   const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(contract.call("add_verifier", StellarSdk.Address.fromString(verifier).toScVal()))
-    .setTimeout(60)
+    .setTimeout(TX_TIMEOUT_SECONDS)
     .build();
   await send(tx);
   console.log(`verifier allowlisted on proofmark-verdicts: ${verifier}`);
