@@ -2,7 +2,7 @@
 
 Proofmark tells anyone about to sign a Stellar transaction whether the contract's code matches its published source. This system holds the parts of the approved Proofmark site: black ground, one cyan for proof, one amber for "not verified", big quiet Inter headlines and real product UI as the art.
 
-**Where it comes from.** `SITE.md` and the approved page (`docs/design/approved/home.html`) lead. Values here were measured from that page. If a token would change how the approved page looks, the page wins. The look takes Neon (neon.com) as its core reference, adapted for Proofmark; nothing is copied from it.
+**Where it comes from.** `SITE.md` and the approved page (`docs/design/approved/home.html`) lead. Values here were measured from that page. If a token would change how the approved page looks, the page wins.
 
 ## Voice and content
 
