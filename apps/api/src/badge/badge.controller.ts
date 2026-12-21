@@ -28,6 +28,7 @@ export class BadgeController {
 
   @Get(":network/:id.svg")
   @Header("Content-Type", "image/svg+xml; charset=utf-8")
+  @Header("Cache-Control", "max-age=300")
   async badge(@Param("network") network: Network, @Param("id") id: string) {
     let label = BADGE_FALLBACK_LABEL;
     let color = BADGE_FALLBACK_COLOR;
