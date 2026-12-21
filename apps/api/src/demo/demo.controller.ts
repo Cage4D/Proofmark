@@ -1,10 +1,7 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
-import { DemoConfigResponse, DemoFundResponse } from "@proofmark/shared";
-import { z } from "zod";
+import { DemoConfigResponse, DemoFundRequest, DemoFundResponse } from "@proofmark/shared";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { DemoService } from "./demo.service";
-
-const FundBody = z.object({ address: z.string().min(1) });
 
 @Controller("v1/demo")
 export class DemoController {
@@ -16,7 +13,7 @@ export class DemoController {
   }
 
   @Post("fund")
-  async fund(@Body(new ZodValidationPipe(FundBody)) body: z.infer<typeof FundBody>) {
+  async fund(@Body(new ZodValidationPipe(DemoFundRequest)) body: DemoFundRequest) {
     const data = await this.demo.fund(body.address);
     return DemoFundResponse.parse({ data });
   }

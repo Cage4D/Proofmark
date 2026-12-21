@@ -1,11 +1,20 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
-import { StellarService } from "../stellar/stellar.service";
-import { VerificationService } from "../verification/verification.service";
+import type { GuardResult, Level, Network } from "@proofmark/shared";
 import { ApiError } from "../common/api-error";
 import { sha256Hex } from "../domain/hash";
-import { guardDecision, levelLabel } from "../domain/verdict";
-import type { GuardResult } from "@proofmark/shared";
+import { guardDecision } from "../domain/verdict";
+import { PrismaService } from "../prisma/prisma.service";
+import { StellarService } from "../stellar/stellar.service";
+import { toInputJson } from "../verification/verification.mappers";
+import { VerificationService } from "../verification/verification.service";
+
+const LEVEL_SORT_RANK: Record<Level, number> = {
+  MISMATCH: 0,
+  NONE: 1,
+  ATTESTED: 2,
+  MATCHED: 3,
+  BUILT_IN: 4,
+};
 
 @Injectable()
 export class GuardService {
@@ -15,16 +24,24 @@ export class GuardService {
     private readonly verification: VerificationService,
   ) {}
 
-  async inspect(body: { unsignedTxXdr: string; network: "testnet" | "mainnet"; sourceAccount?: string; demoLabel?: string }): Promise<GuardResult> {
+  async inspect(body: {
+    unsignedTxXdr: string;
+    network: Network;
+    sourceAccount?: string;
+    demoLabel?: string;
+  }): Promise<GuardResult> {
     if (!body.unsignedTxXdr || typeof body.unsignedTxXdr !== "string") {
       throw new ApiError(400, "INVALID_TX", "We couldn't read this transaction.");
     }
-    const network = body.network ?? "testnet";
+    const network: Network = body.network ?? "testnet";
     const footprint = await this.stellar.simulateFootprint(body.unsignedTxXdr);
 
-    const contracts = [] as GuardResult["contracts"];
-    for (const c of footprint) {
-      const resolved = await this.verification.resolveAndEnsureForGuard(network, c.contractId, { wasmHash: c.wasmHash, isBuiltIn: c.isBuiltIn });
+    const contracts: GuardResult["contracts"] = [];
+    for (const entry of footprint) {
+      const resolved = await this.verification.resolveAndEnsureForGuard(network, entry.contractId, {
+        wasmHash: entry.wasmHash,
+        isBuiltIn: entry.isBuiltIn,
+      });
       contracts.push({
         contractId: resolved.contract.id,
         wasmHash: resolved.contract.wasmHash,
@@ -35,24 +52,27 @@ export class GuardService {
       });
     }
 
-    // order: invoked contract first already from stellar service; then worst level
-    const rank: Record<string, number> = { MISMATCH: 0, NONE: 1, ATTESTED: 2, MATCHED: 3, BUILT_IN: 4 };
+    // Invoked contract stays first (already ordered by StellarService); sort the rest by worst level.
     const [first, ...rest] = contracts;
-    const ordered = first ? [first, ...rest.sort((a, b) => (rank[a.level] ?? 9) - (rank[b.level] ?? 9))] : [];
+    const ordered = first
+      ? [first, ...rest.sort((a, b) => (LEVEL_SORT_RANK[a.level] ?? 9) - (LEVEL_SORT_RANK[b.level] ?? 9))]
+      : [];
 
     const decision = guardDecision(ordered);
     const checkedAt = new Date().toISOString();
     const unsignedTxXdrHash = sha256Hex(body.unsignedTxXdr);
-    const blockedBy = ordered.filter((c) => c.level === "MISMATCH" || c.level === "NONE").map((c) => c.contractId);
+    const blockedBy = ordered
+      .filter((c) => c.level === "MISMATCH" || c.level === "NONE")
+      .map((c) => c.contractId);
 
     const inspection = await this.prisma.guardInspection.create({
       data: {
         network,
         xdrSha256: unsignedTxXdrHash,
-        contracts: ordered as any,
-        decision: decision.decision as any,
+        contracts: toInputJson(ordered),
+        decision: decision.decision,
         source: body.demoLabel ? "demo" : "api",
-      } as any,
+      },
     });
 
     return {

@@ -1,7 +1,41 @@
 import { Injectable } from "@nestjs/common";
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { env } from "../config";
 import { ApiError } from "../common/api-error";
+import { errorMessage } from "../common/error-utils";
+import { env } from "../config";
+
+const ACCOUNT_ID_PATTERN = /^G[A-Z2-7]{55}$/;
+const DEMO_ASSET_CODE = "USDC";
+const DEMO_FUND_AMOUNT = "100";
+const DEMO_TX_FEE = "100";
+const DEMO_TX_TIMEOUT_SECONDS = 60;
+const EXPLORER_TESTNET_BASE = "https://stellar.expert/explorer/testnet";
+
+type HorizonBalance = {
+  asset_type: string;
+  balance: string;
+  asset_code?: string;
+  asset_issuer?: string;
+};
+
+type HorizonAccountResponse = {
+  balances?: HorizonBalance[];
+};
+
+type HorizonErrorResponse = {
+  response?: {
+    data?: {
+      extras?: {
+        result_codes?: unknown;
+      };
+    };
+  };
+};
+
+function horizonErrorMessage(error: unknown): string {
+  const resultCodes = (error as HorizonErrorResponse | null)?.response?.data?.extras?.result_codes;
+  return resultCodes ? JSON.stringify(resultCodes) : errorMessage(error);
+}
 
 @Injectable()
 export class DemoService {
@@ -10,19 +44,23 @@ export class DemoService {
       network: env().STELLAR_NETWORK,
       contracts: {
         real: { contractId: env().DEMO_VAULT_ID ?? "", name: "orbit-vault", label: "Orbit Vault" },
-        copycat: { contractId: env().DEMO_COPYCAT_ID ?? "", name: "orbit-vault-copycat", label: "Orbit Vault (copycat, for the demo)" },
+        copycat: {
+          contractId: env().DEMO_COPYCAT_ID ?? "",
+          name: "orbit-vault-copycat",
+          label: "Orbit Vault (copycat, for the demo)",
+        },
         usdc: { contractId: env().DEMO_TOKEN_ID ?? "", name: "demo-usdc", label: "Demo USDC" },
       },
       rpcUrl: env().STELLAR_RPC_URL,
       horizonUrl: env().HORIZON_URL,
-      explorerBase: "https://stellar.expert/explorer/testnet",
-      tokenCode: "USDC",
+      explorerBase: EXPLORER_TESTNET_BASE,
+      tokenCode: DEMO_ASSET_CODE,
       tokenIssuer: this.issuerPublicKey(),
     };
   }
 
   async fund(accountId: string) {
-    if (!accountId || !/^G[A-Z2-7]{55}$/.test(accountId)) {
+    if (!accountId || !ACCOUNT_ID_PATTERN.test(accountId)) {
       throw new ApiError(400, "BAD_REQUEST", "Invalid account id.");
     }
     const secret = env().DEMO_ISSUER_SECRET;
@@ -31,31 +69,31 @@ export class DemoService {
     }
 
     const issuer = StellarSdk.Keypair.fromSecret(secret);
-    const asset = new StellarSdk.Asset("USDC", issuer.publicKey());
+    const asset = new StellarSdk.Asset(DEMO_ASSET_CODE, issuer.publicKey());
     const horizon = new StellarSdk.Horizon.Server(env().HORIZON_URL);
 
     try {
       const issuerAccount = await horizon.loadAccount(issuer.publicKey());
       const tx = new StellarSdk.TransactionBuilder(issuerAccount, {
-        fee: "100",
+        fee: DEMO_TX_FEE,
         networkPassphrase: env().STELLAR_NETWORK_PASSPHRASE,
       })
-        .addOperation(StellarSdk.Operation.payment({ destination: accountId, asset, amount: "100" }))
-        .setTimeout(60)
+        .addOperation(StellarSdk.Operation.payment({ destination: accountId, asset, amount: DEMO_FUND_AMOUNT }))
+        .setTimeout(DEMO_TX_TIMEOUT_SECONDS)
         .build();
       tx.sign(issuer);
-      const res = await horizon.submitTransaction(tx);
-      if (!res.successful) throw new Error("Payment failed");
-    } catch (e: any) {
-      const msg = e?.response?.data?.extras?.result_codes ? JSON.stringify(e.response.data.extras.result_codes) : (e instanceof Error ? e.message : String(e));
+      const response = await horizon.submitTransaction(tx);
+      if (!response.successful) throw new Error("Payment failed");
+    } catch (error) {
+      const msg = horizonErrorMessage(error);
       if (/op_underfunded|op_no_trust|no_trust/i.test(msg)) {
         throw new ApiError(400, "BAD_REQUEST", "Account is missing the Demo USDC trustline.");
       }
       if (/op_line_full/i.test(msg)) {
-        // already funded enough
+        // Account already holds the maximum balance on this trustline.
       } else if (/tx_too_late|tx_bad_seq/i.test(msg)) {
         throw new ApiError(503, "RPC_DOWN", "Could not fund the account right now. Try again.");
-      } else if (!/op_line_full/i.test(msg)) {
+      } else {
         throw new ApiError(503, "RPC_DOWN", "Could not fund the account right now. Try again.", { cause: msg });
       }
     }
@@ -66,14 +104,16 @@ export class DemoService {
 
   private async getBalances(accountId: string, issuer: string) {
     try {
-      const res = await fetch(`${env().HORIZON_URL}/accounts/${encodeURIComponent(accountId)}`);
-      if (!res.ok) return { usdc: "0.00", xlm: "0.00" };
-      const json: any = await res.json();
-      const balances = (json.balances ?? []) as Array<{ asset_type: string; balance: string; asset_code?: string; asset_issuer?: string }>;
+      const response = await fetch(`${env().HORIZON_URL}/accounts/${encodeURIComponent(accountId)}`);
+      if (!response.ok) return { usdc: "0.00", xlm: "0.00" };
+      const body = (await response.json()) as HorizonAccountResponse;
+      const balances = body.balances ?? [];
       const native = balances.find((b) => b.asset_type === "native")?.balance ?? "0";
-      const usdc = balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === issuer)?.balance ?? "0";
+      const usdc =
+        balances.find((b) => b.asset_code === DEMO_ASSET_CODE && b.asset_issuer === issuer)?.balance ?? "0";
       return { usdc: Number(usdc).toFixed(2), xlm: Number(native).toFixed(2) };
     } catch {
+      // Funding already succeeded; return zeroes if the follow-up balance read fails.
       return { usdc: "0.00", xlm: "0.00" };
     }
   }
@@ -81,6 +121,10 @@ export class DemoService {
   private issuerPublicKey(): string {
     const secret = env().DEMO_ISSUER_SECRET;
     if (!secret) return "";
-    try { return StellarSdk.Keypair.fromSecret(secret).publicKey(); } catch { return ""; }
+    try {
+      return StellarSdk.Keypair.fromSecret(secret).publicKey();
+    } catch {
+      return "";
+    }
   }
 }

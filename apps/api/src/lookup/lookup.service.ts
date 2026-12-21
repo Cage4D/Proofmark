@@ -1,10 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
-import { VerificationService } from "../verification/verification.service";
-import { StellarService } from "../stellar/stellar.service";
+import type { LookupResult, Network } from "@proofmark/shared";
 import { ApiError } from "../common/api-error";
 import { isContractId, isWasmHash, normalizeHash } from "../domain/hash";
-import type { LookupResult } from "@proofmark/shared";
+import { PrismaService } from "../prisma/prisma.service";
+import { StellarService } from "../stellar/stellar.service";
+import { VerificationService } from "../verification/verification.service";
+
+const REGISTRY_NAME_PATTERN = /^[a-z0-9_/-]{1,64}$/i;
+const MAX_LOOKUP_MATCHES = 10;
 
 @Injectable()
 export class LookupService {
@@ -14,18 +17,12 @@ export class LookupService {
     private readonly stellar: StellarService,
   ) {}
 
-  async lookup(q: string, network: "testnet" | "mainnet" = "testnet"): Promise<LookupResult> {
-    const value = (q ?? "").trim();
+  async lookup(query: string, network: Network = "testnet"): Promise<LookupResult> {
+    const value = (query ?? "").trim();
     if (!value) return { kind: "invalid" };
 
     if (isContractId(value)) {
-      try {
-        const detail = await this.verification.getContractDetail(network, value);
-        return { kind: "contract", network, contractId: detail.contract.id };
-      } catch (e) {
-        if (e instanceof ApiError && e.code === "NOT_FOUND") return { kind: "not_found", network };
-        throw e;
-      }
+      return this.lookupContractById(network, value);
     }
 
     if (isWasmHash(value)) {
@@ -35,44 +32,50 @@ export class LookupService {
       return { kind: "wasm", network, wasmHash: hash };
     }
 
-    // name lookup (DB/registry cache): displayName or registry.name
-    if (!/^[a-z0-9_\/-]{1,64}$/i.test(value)) return { kind: "invalid" };
-    const matches = await this.prisma.contract.findMany({
+    if (!REGISTRY_NAME_PATTERN.test(value)) return { kind: "invalid" };
+
+    const exactMatches = await this.prisma.contract.findMany({
       where: {
         network,
-        OR: [
-          { displayName: { equals: value, mode: "insensitive" } },
-        ],
+        OR: [{ displayName: { equals: value, mode: "insensitive" } }],
       },
-      take: 10,
+      take: MAX_LOOKUP_MATCHES,
     });
 
-    // also search registry json name field via raw-ish fallback: simple contains on displayName; 
-    // registry JSON name matching handled by seed naming convention.
-    const named = matches.length > 0 ? matches : await this.prisma.contract.findMany({
-      where: { network, displayName: { contains: value, mode: "insensitive" } },
-      take: 10,
-    });
+    const matches =
+      exactMatches.length > 0
+        ? exactMatches
+        : await this.prisma.contract.findMany({
+            where: { network, displayName: { contains: value, mode: "insensitive" } },
+            take: MAX_LOOKUP_MATCHES,
+          });
 
-    if (named.length === 0) {
-      // Registry name (SEP-58 Registry contract): simulate fetch_contract_id.
+    if (matches.length === 0) {
       const hit = network === "testnet" ? await this.stellar.registryLookup(value) : null;
       if (hit) {
-        try {
-          const detail = await this.verification.getContractDetail(network, hit.contractId);
-          return { kind: "contract", network, contractId: detail.contract.id };
-        } catch (e) {
-          if (e instanceof ApiError && e.code === "NOT_FOUND") return { kind: "not_found", network };
-          throw e;
-        }
+        return this.lookupContractById(network, hit.contractId);
       }
       return { kind: "not_found", network };
     }
-    if (named.length === 1) return { kind: "contract", network, contractId: named[0].contractId };
+
+    if (matches.length === 1) {
+      return { kind: "contract", network, contractId: matches[0].contractId };
+    }
+
     return {
       kind: "many",
       network,
-      matches: named.map((c) => ({ kind: "contract", contractId: c.contractId, displayName: c.displayName })),
+      matches: matches.map((c) => ({ kind: "contract", contractId: c.contractId, displayName: c.displayName })),
     };
+  }
+
+  private async lookupContractById(network: Network, contractId: string): Promise<LookupResult> {
+    try {
+      const detail = await this.verification.getContractDetail(network, contractId);
+      return { kind: "contract", network, contractId: detail.contract.id };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "NOT_FOUND") return { kind: "not_found", network };
+      throw error;
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { Controller, Headers, Post } from "@nestjs/common";
-import { env } from "../config";
 import { ApiError } from "../common/api-error";
+import { safeStringEqual } from "../common/error-utils";
+import { env } from "../config";
 import { VerificationService } from "../verification/verification.service";
 
 const SEED_CONTRACTS = [
@@ -16,11 +17,13 @@ export class AdminController {
   @Post("reseed")
   async reseed(@Headers("x-admin-token") token?: string) {
     const expected = env().ADMIN_TOKEN;
-    if (!expected || token !== expected) throw new ApiError(401, "UNAUTHORIZED", "Unauthorized.");
+    if (!expected || !token || !safeStringEqual(token, expected)) {
+      throw new ApiError(401, "UNAUTHORIZED", "Unauthorized.");
+    }
     const ids = [
       ...SEED_CONTRACTS,
       ...[env().DEMO_VAULT_ID, env().DEMO_COPYCAT_ID, env().DEMO_TOKEN_ID, env().VERDICTS_CONTRACT_ID].filter(
-        (x): x is string => !!x,
+        (id): id is string => Boolean(id),
       ),
     ];
     for (const id of ids) {
@@ -28,7 +31,7 @@ export class AdminController {
         await this.verification.getContractDetail("testnet", id);
         await this.verification.verifyContract("testnet", id);
       } catch {
-        // skip contracts that are not reachable right now
+        // Skip contracts that are temporarily unreachable during reseed.
       }
     }
     return { data: { ok: true } };

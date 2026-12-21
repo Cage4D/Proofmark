@@ -1,6 +1,14 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
-import { ApiError } from "./api-error";
+import { ApiError, type ApiErrorCode } from "./api-error";
+
+const STATUS_TO_ERROR_CODE: Partial<Record<number, ApiErrorCode>> = {
+  400: "BAD_REQUEST",
+  401: "UNAUTHORIZED",
+  404: "NOT_FOUND",
+  409: "CONFLICT",
+  429: "RATE_LIMITED",
+};
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -9,7 +17,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof ApiError) {
       return res.status(exception.status).json({
-        error: { code: exception.code, message: exception.message, ...(exception.details ? { details: exception.details } : {}) },
+        error: {
+          code: exception.code,
+          message: exception.message,
+          ...(exception.details ? { details: exception.details } : {}),
+        },
       });
     }
 
@@ -17,13 +29,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const body = exception.getResponse() as { message?: string | string[]; error?: string };
       const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message || exception.message;
-      const code =
-        status === 400 ? "BAD_REQUEST" :
-        status === 401 ? "UNAUTHORIZED" :
-        status === 404 ? "NOT_FOUND" :
-        status === 409 ? "CONFLICT" :
-        status === 429 ? "RATE_LIMITED" :
-        "INTERNAL";
+      const code: ApiErrorCode = STATUS_TO_ERROR_CODE[status] ?? "INTERNAL";
       return res.status(status).json({ error: { code, message } });
     }
 
