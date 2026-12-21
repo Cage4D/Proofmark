@@ -1,7 +1,11 @@
 import { Module } from "@nestjs/common";
+import { CheckRunnerService } from "./check-runner.service";
+import { ContractDetailService } from "./contract-detail.service";
+import { ContractResolverService } from "./contract-resolver.service";
 import { GithubAttestationService } from "./github-attestation.service";
 import { RebuildDispatcherService } from "./rebuild-dispatcher.service";
 import { StellarExpertService } from "./stellar-expert.service";
+import { VerdictStoreService } from "./verdict-store.service";
 import { VerificationService } from "./verification.service";
 
 @Module({
@@ -10,6 +14,10 @@ import { VerificationService } from "./verification.service";
     GithubAttestationService,
     StellarExpertService,
     RebuildDispatcherService,
+    VerdictStoreService,
+    CheckRunnerService,
+    ContractResolverService,
+    ContractDetailService,
   ],
   exports: [VerificationService],
 })
