@@ -10,7 +10,7 @@ import { Message } from "@/components/Message";
 import { ContractList, OnChainRecord, ProofDetails, ProofFacts, ProofFactsLoading } from "@/components/Proof";
 import { notify } from "@/components/Toast";
 import { VerdictPill } from "@/components/VerdictPill";
-import { api, ApiError } from "@/lib/api";
+import { api, apiErrorCode, apiErrorStatus } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { badgeMarkdown } from "@/lib/links";
 import { currentVerdict, isRunning } from "@/lib/proof";
@@ -22,7 +22,8 @@ function registryNote(contract: ContractInfo) {
 }
 
 function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: () => void }) {
-  const { status, code } = error as ApiError;
+  const status = apiErrorStatus(error);
+  const code = apiErrorCode(error);
   if (status === 404 || status === 400) {
     return (
       <Message title={`We couldn't find ${shortId(id)} on testnet.`} action={<div className="message-search"><ContractSearch /></div>}>
@@ -60,7 +61,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
       return queryClient.invalidateQueries({ queryKey });
     },
     onError: (error) => notify(
-      (error as ApiError).status === 429
+      apiErrorStatus(error) === 429
         ? "You've checked this a lot. Try again in a minute."
         : "We couldn't start a new check. Try again in a minute.",
     ),

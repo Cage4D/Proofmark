@@ -3,7 +3,6 @@ import {
   ContractResponse,
   DemoConfigResponse,
   DemoFundResponse,
-  GuardInspectResponse,
   GuardSubmittedResponse,
   HealthResponse,
   LookupResponse,
@@ -12,14 +11,12 @@ import {
   type ActivityItem,
   type ContractDetail,
   type DemoConfig,
-  type GuardResult,
   type Health,
   type LookupResult,
   type WasmDetail,
 } from "@proofmark/shared";
 import type { z } from "zod";
-
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
+import { API_BASE } from "./links";
 
 export class ApiError extends Error {
   status: number;
@@ -31,8 +28,16 @@ export class ApiError extends Error {
   }
 }
 
+export function apiErrorStatus(error: unknown): number | undefined {
+  return error instanceof ApiError ? error.status : undefined;
+}
+
+export function apiErrorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.code : undefined;
+}
+
 async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
@@ -55,21 +60,36 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
 }
 
 export const api = {
-  health: () => request<{ data: Health }>("/v1/health", HealthResponse).then((r) => r.data),
-  lookup: (q: string, network = "testnet") =>
-    request<{ data: LookupResult }>(`/v1/lookup?q=${encodeURIComponent(q)}&network=${network}`, LookupResponse).then((r) => r.data),
-  getContract: (network: string, id: string) =>
-    request<{ data: ContractDetail }>(`/v1/contracts/${network}/${encodeURIComponent(id)}`, ContractResponse).then((r) => r.data),
-  verifyContract: (network: string, id: string) =>
-    request(`/v1/contracts/${network}/${encodeURIComponent(id)}/verify`, VerifyResponse, { method: "POST" }).then((r) => r.data),
-  getActivity: (limit = 10) =>
-    request<{ data: { items: ActivityItem[] } }>(`/v1/activity?limit=${limit}`, ActivityResponse).then((r) => r.data.items),
-  inspectGuard: (body: { unsignedTxXdr: string; network: string; sourceAccount?: string; demoLabel?: "real" | "copycat" }) =>
-    request<{ data: GuardResult }>("/v1/guard/inspect", GuardInspectResponse, { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
-  markGuardSubmitted: (id: string, txHash: string) =>
-    request("/v1/guard/inspections/" + encodeURIComponent(id) + "/submitted", GuardSubmittedResponse, { method: "POST", body: JSON.stringify({ txHash }) }).then((r) => r.data),
-  demoFund: (address: string) => request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ address }) }).then((r) => r.data),
-  getDemoConfig: () => request<{ data: DemoConfig }>("/v1/demo/config", DemoConfigResponse).then((r) => r.data),
-  getWasm: (network: string, hash: string) =>
-    request<{ data: WasmDetail }>(`/v1/wasm/${network}/${encodeURIComponent(hash)}`, WasmResponse).then((r) => r.data),
+  async health(): Promise<Health> {
+    return (await request("/v1/health", HealthResponse)).data;
+  },
+  async lookup(q: string, network = "testnet"): Promise<LookupResult> {
+    return (await request(`/v1/lookup?q=${encodeURIComponent(q)}&network=${network}`, LookupResponse)).data;
+  },
+  async getContract(network: string, id: string): Promise<ContractDetail> {
+    return (await request(`/v1/contracts/${network}/${encodeURIComponent(id)}`, ContractResponse)).data;
+  },
+  async verifyContract(network: string, id: string) {
+    return (await request(`/v1/contracts/${network}/${encodeURIComponent(id)}/verify`, VerifyResponse, { method: "POST" })).data;
+  },
+  async getActivity(limit = 10): Promise<ActivityItem[]> {
+    return (await request(`/v1/activity?limit=${limit}`, ActivityResponse)).data.items;
+  },
+  async markGuardSubmitted(id: string, txHash: string) {
+    return (
+      await request(`/v1/guard/inspections/${encodeURIComponent(id)}/submitted`, GuardSubmittedResponse, {
+        method: "POST",
+        body: JSON.stringify({ txHash }),
+      })
+    ).data;
+  },
+  async demoFund(address: string) {
+    return (await request("/v1/demo/fund", DemoFundResponse, { method: "POST", body: JSON.stringify({ address }) })).data;
+  },
+  async getDemoConfig(): Promise<DemoConfig> {
+    return (await request("/v1/demo/config", DemoConfigResponse)).data;
+  },
+  async getWasm(network: string, hash: string): Promise<WasmDetail> {
+    return (await request(`/v1/wasm/${network}/${encodeURIComponent(hash)}`, WasmResponse)).data;
+  },
 };

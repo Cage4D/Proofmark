@@ -4,15 +4,13 @@ import { IconChevronRight } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import type { Check, ContractInfo, WasmInfo } from "@proofmark/shared";
 import { CopyField } from "./CopyButton";
+import { ExternalLink } from "./ExternalLink";
 import { Pill } from "./VerdictPill";
 import { shortHash, shortId } from "@/lib/format";
 import { VERDICT_CONTRACT_ID, contractUrl, repoUrl, txUrl } from "@/lib/links";
 import { PROOFS, findProof, isRunning, proofDetails, type ProofMethod } from "@/lib/proof";
 
 const METHODS: ProofMethod[] = ["SEP58_REBUILD", "SEP55_ATTESTATION"];
-
-const Out = ({ href, label, children }: { href: string; label?: string; children: ReactNode }) =>
-  <a href={href} target="_blank" rel="noreferrer" aria-label={label}>{children}</a>;
 
 /** Server and browser may disagree on locale, so times are spelled out in UTC. */
 function utc(iso: string) {
@@ -52,10 +50,10 @@ export function ProofFacts({ wasm, checks, checkedAt, contractId, builtIn }: {
   return (
     <dl className="facts" aria-live="polite">
       {!builtIn && METHODS.map((m) => <ProofFact key={m} method={m} checks={checks} />)}
-      {repoName && <Fact label="Repo">{repo ? <Out href={repo}>{repoName}</Out> : repoName}</Fact>}
+      {repoName && <Fact label="Repo">{repo ? <ExternalLink href={repo}>{repoName}</ExternalLink> : repoName}</Fact>}
       {wasm?.gitCommit && (
         <Fact label="Commit">
-          <span className="mono">{repo ? <Out href={`${repo}/commit/${wasm.gitCommit}`}>{wasm.gitCommit.slice(0, 7)}</Out> : wasm.gitCommit.slice(0, 7)}</span>
+          <span className="mono">{repo ? <ExternalLink href={`${repo}/commit/${wasm.gitCommit}`}>{wasm.gitCommit.slice(0, 7)}</ExternalLink> : wasm.gitCommit.slice(0, 7)}</span>
         </Fact>
       )}
       {contractId && <Fact label="Contract ID"><span className="mono"><CopyField value={contractId} display={shortId(contractId)} label="contract ID" /></span></Fact>}
@@ -83,7 +81,7 @@ export function ProofDetails({ wasm, checks }: { wasm: WasmInfo | null; checks: 
       <summary><IconChevronRight size={18} stroke={1.5} aria-hidden="true" />Show proof details</summary>
       <dl>
         {rows.map(({ label, value }) => (
-          <div key={label}><dt>{label}</dt><dd>{value.startsWith("https://") ? <Out href={value}>{value}</Out> : value}</dd></div>
+          <div key={label}><dt>{label}</dt><dd>{value.startsWith("https://") ? <ExternalLink href={value}>{value}</ExternalLink> : value}</dd></div>
         ))}
       </dl>
     </details>
@@ -96,9 +94,9 @@ export function OnChainRecord({ txHash }: { txHash?: string | null }) {
     <section className="onchain">
       <div>
         <h2>Recorded on Stellar testnet</h2>
-        {VERDICT_CONTRACT_ID && <p>Verdict contract <span className="mono"><Out href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)}</Out></span></p>}
+        {VERDICT_CONTRACT_ID && <p>Verdict contract <span className="mono"><ExternalLink href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)}</ExternalLink></span></p>}
       </div>
-      <span className="mono"><Out href={txUrl(txHash)} label="View transaction on Stellar Expert">{shortId(txHash)} ↗</Out></span>
+      <span className="mono"><ExternalLink href={txUrl(txHash)} label="View transaction on Stellar Expert">{shortId(txHash)} ↗</ExternalLink></span>
     </section>
   );
 }

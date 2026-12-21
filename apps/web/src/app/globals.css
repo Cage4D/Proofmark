@@ -21,7 +21,6 @@ canvas, svg { display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: var(--space-4); top: -100px; z-index: 20; padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--text); color: var(--bg); }
 .skip:focus { top: var(--space-2); }
-.link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
 /* Additions to the parts: states the bundle leaves to the app */
 /* Room between the highlighted lines, so one line's highlight never touches the next. */

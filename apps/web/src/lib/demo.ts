@@ -2,7 +2,7 @@ import {
   Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative,
 } from "@stellar/stellar-sdk";
 import type { DemoConfig } from "@proofmark/shared";
-import { api, ApiError } from "./api";
+import { api, apiErrorStatus } from "./api";
 
 /** Everything the demo does on Stellar testnet. Secret keys stay in this browser and are never sent anywhere. */
 
@@ -75,7 +75,7 @@ export async function setUpAccount(config: DemoConfig, keypair: Keypair, onStep:
     const after = await readBalances(config, address);
     return { xlm: after.xlm ?? Number(funded.xlmBalance), usdc: after.usdc ?? Number(funded.usdcBalance) };
   } catch (error) {
-    if ((error as ApiError).status === 429) throw new SetupError("Test funds are limited per hour. Try again later.");
+    if (apiErrorStatus(error) === 429) throw new SetupError("Test funds are limited per hour. Try again later.");
     throw error instanceof SetupError ? error : new SetupError("We couldn't send Demo USDC. Try again in a minute.");
   }
 }

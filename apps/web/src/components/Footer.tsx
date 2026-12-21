@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "./ExternalLink";
 import { Logo } from "./Logo";
 import { api } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { EXPLORER, GITHUB_REPO, GUARD_PACKAGE, VERDICT_CONTRACT_ID, contractUrl } from "@/lib/links";
 
 const SEP = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem";
-
-const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
 
 export function StatusLine({ ok }: { ok?: boolean }) {
   return (
@@ -43,10 +41,10 @@ export function Footer() {
           <div>
             <h5>Standards</h5>
             <ul>
-              <li><Out href={`${SEP}/sep-0058.md`}>Reproducible builds (SEP-58)</Out></li>
-              <li><Out href={`${SEP}/sep-0055.md`}>GitHub build records (SEP-55)</Out></li>
-              <li><Out href={`${SEP}/sep-0046.md`}>Contract metadata (SEP-46)</Out></li>
-              <li><Out href="https://stellar.rgstry.xyz">Stellar Registry</Out></li>
+              <li><ExternalLink href={`${SEP}/sep-0058.md`}>Reproducible builds (SEP-58)</ExternalLink></li>
+              <li><ExternalLink href={`${SEP}/sep-0055.md`}>GitHub build records (SEP-55)</ExternalLink></li>
+              <li><ExternalLink href={`${SEP}/sep-0046.md`}>Contract metadata (SEP-46)</ExternalLink></li>
+              <li><ExternalLink href="https://stellar.rgstry.xyz">Stellar Registry</ExternalLink></li>
             </ul>
           </div>
           <div>
@@ -55,17 +53,17 @@ export function Footer() {
               <li>Verdict contract</li>
               <li className="foot-id">
                 {VERDICT_CONTRACT_ID
-                  ? <Out href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)} ↗</Out>
+                  ? <ExternalLink href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)} ↗</ExternalLink>
                   : "Not deployed yet"}
               </li>
-              <li><Out href={EXPLORER}>Testnet explorer</Out></li>
+              <li><ExternalLink href={EXPLORER}>Testnet explorer</ExternalLink></li>
             </ul>
           </div>
           <div>
             <h5>Project</h5>
             <ul>
-              <li><Out href={GITHUB_REPO}>GitHub</Out></li>
-              <li><Out href={GUARD_PACKAGE}>@proofmark/guard</Out></li>
+              <li><ExternalLink href={GITHUB_REPO}>GitHub</ExternalLink></li>
+              <li><ExternalLink href={GUARD_PACKAGE}>@proofmark/guard</ExternalLink></li>
               <li><Link href="/docs#api">API reference</Link></li>
               <li><Link href="/health-check">Status</Link></li>
             </ul>

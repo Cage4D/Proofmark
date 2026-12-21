@@ -6,7 +6,7 @@ import { ContractSearch } from "@/components/ContractSearch";
 import { Message } from "@/components/Message";
 import { ContractList, OnChainRecord, ProofDetails, ProofFacts, ProofFactsLoading } from "@/components/Proof";
 import { VerdictPill } from "@/components/VerdictPill";
-import { api, ApiError } from "@/lib/api";
+import { api, apiErrorStatus } from "@/lib/api";
 import { currentVerdict, isRunning } from "@/lib/proof";
 
 export function WasmPageClient({ network, hash }: { network: string; hash: string }) {
@@ -17,7 +17,7 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
   });
 
   if (query.isError && !query.data) {
-    const { status } = query.error as ApiError;
+    const status = apiErrorStatus(query.error);
     return (
       <main className="wrap message-page">
         {status === 404 || status === 400 ? (
