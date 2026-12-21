@@ -16,7 +16,7 @@ const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
   },
   {
     state: "ATTESTED",
-    proves: "GitHub signed a record that this exact code was built from a specific repo and commit, and we checked the signature.",
+    proves: "GitHub published a build record tying this exact code to a specific repo and commit. We check the record payload; its signature is checked only when sigstore is installed, and it is not installed here yet.",
     limits: "That we could rebuild it ourselves, or that the code is safe.",
   },
   {
@@ -37,8 +37,8 @@ const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
 ];
 
 const NOTES: [string, string][] = [
-  ["Rebuild (SEP-58).", "The contract names its build image, its source archive and that archive's fingerprint. We run the same build in an allowed Stellar image with @colibri/build-verification and compare the result with the code on-chain."],
-  ["GitHub record (SEP-55).", "The standard asks a verifier to read the record. We also check GitHub's signature on it and that it was made by a workflow in the same repo."],
+  ["Rebuild (SEP-58).", "The contract names its build image, its source archive and that archive's fingerprint. We run the same build in the pinned Stellar CLI image with our own rebuild runner (scripts/rebuild.ts) and compare the result with the code on-chain."],
+  ["GitHub record (SEP-55).", "The standard asks a verifier to read the record and check that the hash and repository match. Our checker also verifies GitHub's signature when sigstore is available, though sigstore is not installed here yet."],
   ["Verified is not audited.", "A match tells you which source you are trusting. It doesn't tell you the source is good."],
   ["Registry names.", "Names that start with unverified/ haven't been reviewed by the Stellar Registry. That is about the name, not the code, so a contract can have an unreviewed name and a verified build."],
 ];
