@@ -106,6 +106,29 @@ describe("VerificationService.getContractDetail", () => {
       code: "BAD_REQUEST",
     });
   });
+
+  it("does not re-fetch Wasm or record duplicate verdicts on repeated lookups when sourceRepo is null", async () => {
+    const { prisma, stellar, service } = createMocks({
+      wasmRow: { hash: WASM, sourceRepo: null, gitCommit: null, build: null, attestation: null },
+      existingVerdict: { id: "v1", level: "NONE", reason: "No build proof found for this code.", checkedAt: new Date(), onchainTxHash: null },
+    });
+
+    await service.getContractDetail("testnet", CONTRACT);
+    expect(stellar.getWasmBytes).not.toHaveBeenCalled();
+    expect(prisma.wasm.upsert).not.toHaveBeenCalled();
+    expect(prisma.verdict.create).not.toHaveBeenCalled();
+  });
+
+  it("does not record duplicate verdicts on repeated lookups for built-in SACs", async () => {
+    const { prisma, stellar, service } = createMocks({
+      contractRow: { network: "testnet", contractId: CONTRACT, wasmHash: null, isBuiltIn: true, displayName: "demo-usdc", registry: null },
+      existingVerdict: { id: "v_bi", level: "BUILT_IN", reason: "Built-in", checkedAt: new Date(), onchainTxHash: null },
+    });
+    stellar.getContractWasmHash.mockResolvedValue({ wasmHash: null, isBuiltIn: true });
+
+    await service.getContractDetail("testnet", CONTRACT);
+    expect(prisma.verdict.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("VerificationService.verifyContract", () => {

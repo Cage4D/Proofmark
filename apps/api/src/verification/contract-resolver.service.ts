@@ -29,7 +29,12 @@ export class ContractResolverService {
       update: { wasmHash: info.wasmHash, isBuiltIn: info.isBuiltIn },
       create: { network, contractId: trimmed, wasmHash: info.wasmHash, isBuiltIn: info.isBuiltIn },
     });
-    if (!info.wasmHash && info.isBuiltIn) await this.verdictStore.storeBuiltInVerdict(network, trimmed);
+    if (!info.wasmHash && info.isBuiltIn) {
+      const hasVerdict = await this.prisma.verdict.findFirst({
+        where: { network, contractId: contract.contractId },
+      });
+      if (!hasVerdict) await this.verdictStore.storeBuiltInVerdict(network, trimmed);
+    }
     // A contract seen for the first time runs its checks inside ensureWasmRecord before this
     // row exists, so derive and store a verdict now instead of waiting for a rebuild callback.
     if (info.wasmHash) {
@@ -43,7 +48,7 @@ export class ContractResolverService {
 
   async ensureWasmRecord(network: Network, wasmHash: string) {
     const existing = await this.prisma.wasm.findUnique({ where: { hash: wasmHash } });
-    if (existing && existing.sourceRepo !== null) return existing;
+    if (existing) return existing;
 
     const bytes = await this.stellar.getWasmBytes(network, wasmHash);
     const entries = parseMetaEntriesFromWasm(bytes);
