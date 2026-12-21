@@ -1,12 +1,29 @@
-import { GuardInspectResponse, type GuardResult } from "@proofmark/shared";
+import { ApiError, GuardInspectResponse, type GuardResult } from "@proofmark/shared";
 
 export type { GuardResult } from "@proofmark/shared";
 
+export type InspectTransactionOptions = {
+  network: string;
+  apiBase: string;
+  sourceAccount?: string;
+  demoLabel?: "real" | "copycat";
+};
+
+function extractErrorMessage(payload: unknown, status: number): string {
+  const parsed = ApiError.safeParse(payload);
+  if (parsed.success) return parsed.data.error.message;
+  if (payload && typeof payload === "object" && "error" in payload) {
+    const err = (payload as { error?: { message?: unknown } }).error;
+    if (typeof err?.message === "string" && err.message.length > 0) return err.message;
+  }
+  return `Inspect failed (${status})`;
+}
+
 export async function inspectTransaction(
   xdr: string,
-  opts: { network: string; apiBase: string; sourceAccount?: string; demoLabel?: "real" | "copycat" },
+  opts: InspectTransactionOptions,
 ): Promise<GuardResult> {
-  const res = await fetch(`${opts.apiBase}/v1/guard/inspect`, {
+  const response = await fetch(`${opts.apiBase}/v1/guard/inspect`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -16,12 +33,11 @@ export async function inspectTransaction(
       demoLabel: opts.demoLabel,
     }),
   });
-  const json = await res.json().catch(() => null);
-  if (!res.ok) {
-    const msg = json?.error?.message ?? `Inspect failed (${res.status})`;
-    throw new Error(msg);
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractErrorMessage(payload, response.status));
   }
-  const parsed = GuardInspectResponse.safeParse(json);
+  const parsed = GuardInspectResponse.safeParse(payload);
   if (!parsed.success) {
     console.error("Guard parse error", parsed.error.flatten());
     throw new Error("Unexpected response from server.");
