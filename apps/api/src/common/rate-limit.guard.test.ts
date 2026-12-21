@@ -2,28 +2,46 @@ import "reflect-metadata";
 import { IncomingMessage, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { PassThrough } from "node:stream";
-import { Controller, type ExecutionContext, Module, Post } from "@nestjs/common";
-import { APP_GUARD, NestFactory, type Reflector } from "@nestjs/core";
+import { Body, Controller, type ExecutionContext, Module, Post } from "@nestjs/common";
+import { APP_GUARD, APP_INTERCEPTOR, NestFactory, type Reflector } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { firstValueFrom, of, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api-error";
 import { ApiExceptionFilter } from "./api-exception.filter";
-import { RateLimit, RateLimitGuard, type RateLimitOptions } from "./rate-limit.guard";
+import {
+  RateLimit,
+  RateLimitGuard,
+  RateLimitInterceptor,
+  type RateLimitOptions,
+  RateLimitStore,
+} from "./rate-limit.guard";
 import { configureTrustProxy } from "./trust-proxy";
 
-function makeContext(req: { ip?: string; headers?: Record<string, string>; body?: Record<string, unknown> }): ExecutionContext {
+function makeContext(
+  req: { ip?: string; headers?: Record<string, string>; body?: Record<string, unknown> },
+  res: { statusCode?: number } = { statusCode: 201 },
+): ExecutionContext {
   return {
     getHandler: () => () => {},
     getClass: () => class {},
-    switchToHttp: () => ({ getRequest: () => req }),
+    switchToHttp: () => ({
+      getRequest: () => req,
+      getResponse: () => res,
+    }),
   } as unknown as ExecutionContext;
 }
 
-function makeGuard(options?: RateLimitOptions) {
+function makeRateLimit(options?: RateLimitOptions) {
   const reflector = {
     getAllAndOverride: vi.fn().mockReturnValue(options),
   } as unknown as Reflector;
-  return new RateLimitGuard(reflector);
+  const store = new RateLimitStore();
+  return {
+    store,
+    guard: new RateLimitGuard(reflector, store),
+    interceptor: new RateLimitInterceptor(reflector, store),
+  };
 }
 
 describe("RateLimitGuard", () => {
@@ -37,12 +55,12 @@ describe("RateLimitGuard", () => {
   });
 
   it("allows routes without @RateLimit metadata", () => {
-    const guard = makeGuard(undefined);
+    const { guard } = makeRateLimit(undefined);
     expect(guard.canActivate(makeContext({ ip: "1.2.3.4" }))).toBe(true);
   });
 
   it("enforces 5/min/IP on verify and resets after the window", () => {
-    const guard = makeGuard({
+    const { guard } = makeRateLimit({
       bucket: "verify",
       limit: 5,
       windowMs: 60_000,
@@ -73,7 +91,7 @@ describe("RateLimitGuard", () => {
   });
 
   it("enforces 30/min/IP on guard inspect", () => {
-    const guard = makeGuard({
+    const { guard } = makeRateLimit({
       bucket: "guard-inspect",
       limit: 30,
       windowMs: 60_000,
@@ -87,8 +105,8 @@ describe("RateLimitGuard", () => {
     );
   });
 
-  it("enforces both 3/hour/IP and 1/address on demo fund", () => {
-    const guard = makeGuard({
+  it("enforces both 3/hour/IP and 1/address on demo fund after success", async () => {
+    const { guard, interceptor } = makeRateLimit({
       bucket: "demo-fund",
       limit: 3,
       windowMs: 3_600_000,
@@ -96,8 +114,14 @@ describe("RateLimitGuard", () => {
       message: "Test funds are limited per hour. Try again later.",
     });
 
-    // Same address from a different IP is blocked on the 2nd attempt.
-    expect(guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR1" } }))).toBe(true);
+    const runSuccess = async (ip: string, address: string) => {
+      const ctx = makeContext({ ip, body: { address } }, { statusCode: 201 });
+      expect(guard.canActivate(ctx)).toBe(true);
+      await firstValueFrom(interceptor.intercept(ctx, { handle: () => of({ ok: true }) }));
+    };
+
+    // Same address from a different IP is blocked after a successful fund.
+    await runSuccess("10.0.0.1", "GADDR1");
     expect(() =>
       guard.canActivate(makeContext({ ip: "10.0.0.2", body: { address: "GADDR1" } })),
     ).toThrowError(
@@ -109,19 +133,83 @@ describe("RateLimitGuard", () => {
     );
 
     // Same IP with distinct addresses hits the 3/hour/IP limit on the 4th request.
-    expect(guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR2" } }))).toBe(true);
-    expect(guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR3" } }))).toBe(true);
+    await runSuccess("10.0.0.1", "GADDR2");
+    await runSuccess("10.0.0.1", "GADDR3");
     expect(() =>
       guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR4" } })),
     ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
 
     // Window expiry resets both IP and address limits.
     vi.advanceTimersByTime(3_600_001);
-    expect(guard.canActivate(makeContext({ ip: "10.0.0.1", body: { address: "GADDR1" } }))).toBe(true);
+    await runSuccess("10.0.0.1", "GADDR1");
+  });
+
+  it("does not burn per-address quota on failed fund, allowing retry, while blocking a second successful fund", async () => {
+    const { guard, interceptor } = makeRateLimit({
+      bucket: "demo-fund",
+      limit: 3,
+      windowMs: 3_600_000,
+      perAddressLimit: 1,
+      message: "Test funds are limited per hour. Try again later.",
+    });
+
+    // 1st attempt fails (e.g. NO_TRUSTLINE) — IP attempt counts, address quota does not.
+    const failCtx = makeContext({ ip: "10.0.0.1", body: { address: "GRETRY1" } }, { statusCode: 201 });
+    expect(guard.canActivate(failCtx)).toBe(true);
+    await expect(
+      firstValueFrom(
+        interceptor.intercept(failCtx, {
+          handle: () => throwError(() => new ApiError(400, "BAD_REQUEST", "Account is missing the Demo USDC trustline.")),
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
+
+    // Retry for the same address is allowed and succeeds.
+    const retryCtx = makeContext({ ip: "10.0.0.1", body: { address: "GRETRY1" } }, { statusCode: 201 });
+    expect(guard.canActivate(retryCtx)).toBe(true);
+    await firstValueFrom(interceptor.intercept(retryCtx, { handle: () => of({ data: { tx_hash: "abc" } }) }));
+
+    // A second request for the same address is now blocked with 429 (even from a new IP).
+    expect(() =>
+      guard.canActivate(makeContext({ ip: "10.0.0.2", body: { address: "GRETRY1" } })),
+    ).toThrowError(
+      expect.objectContaining({
+        status: 429,
+        code: "RATE_LIMITED",
+        message: "Test funds are limited per hour. Try again later.",
+      }),
+    );
+  });
+
+  it("still counts failed attempts against the per-IP limit", async () => {
+    const { guard, interceptor } = makeRateLimit({
+      bucket: "demo-fund",
+      limit: 3,
+      windowMs: 3_600_000,
+      perAddressLimit: 1,
+      message: "Test funds are limited per hour. Try again later.",
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const ctx = makeContext({ ip: "10.0.0.9", body: { address: "GFAIL1" } });
+      expect(guard.canActivate(ctx)).toBe(true);
+      await expect(
+        firstValueFrom(
+          interceptor.intercept(ctx, {
+            handle: () => throwError(() => new ApiError(503, "RPC_DOWN", "RPC error")),
+          }),
+        ),
+      ).rejects.toMatchObject({ status: 503 });
+    }
+
+    // 4th attempt from the same IP is rate-limited even for a fresh address.
+    expect(() =>
+      guard.canActivate(makeContext({ ip: "10.0.0.9", body: { address: "GFRESH" } })),
+    ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
   });
 
   it("ignores x-forwarded-for directly in the guard and uses req.ip only", () => {
-    const guard = makeGuard({ bucket: "verify", limit: 1, windowMs: 60_000 });
+    const { guard } = makeRateLimit({ bucket: "verify", limit: 1, windowMs: 60_000 });
     expect(
       guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "198.51.100.1" } })),
     ).toBe(true);
@@ -138,17 +226,36 @@ class TestRateLimitController {
   handle() {
     return { ok: true };
   }
+
+  @Post("fund")
+  @RateLimit({
+    bucket: "demo-fund",
+    limit: 3,
+    windowMs: 3_600_000,
+    perAddressLimit: 1,
+    message: "Test funds are limited per hour. Try again later.",
+  })
+  fund(@Body() body: { address?: string; fail?: boolean }) {
+    if (body?.fail) {
+      throw new ApiError(400, "BAD_REQUEST", "Account is missing the Demo USDC trustline.");
+    }
+    return { funded: body?.address };
+  }
 }
 
 @Module({
   controllers: [TestRateLimitController],
-  providers: [{ provide: APP_GUARD, useClass: RateLimitGuard }],
+  providers: [
+    RateLimitStore,
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
+  ],
 })
 class TestRateLimitModule {}
 
 async function dispatchPost(
   app: NestExpressApplication,
-  opts: { remoteAddress: string; forwardedFor?: string },
+  opts: { url?: string; remoteAddress: string; forwardedFor?: string; body?: Record<string, unknown> },
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const expressApp = app.getHttpAdapter().getInstance();
   const socketStream = new PassThrough();
@@ -158,12 +265,15 @@ async function dispatchPost(
 
   const req = new IncomingMessage(socket);
   req.method = "POST";
-  req.url = "/test-limit";
+  req.url = opts.url ?? "/test-limit";
   req.headers = {
     host: "127.0.0.1",
     "content-length": "0",
     ...(opts.forwardedFor ? { "x-forwarded-for": opts.forwardedFor } : {}),
   };
+  if (opts.body) {
+    Object.assign(req, { body: opts.body, _body: true });
+  }
 
   const chunks: Buffer[] = [];
   socketStream.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -186,7 +296,7 @@ async function dispatchPost(
   });
 }
 
-describe("RateLimitGuard trust proxy integration", () => {
+describe("RateLimitGuard + RateLimitInterceptor HTTP integration", () => {
   async function createApp(trustProxyHops: number): Promise<NestExpressApplication> {
     const app = await NestFactory.create<NestExpressApplication>(TestRateLimitModule, { logger: false });
     configureTrustProxy(app, trustProxyHops);
@@ -214,11 +324,9 @@ describe("RateLimitGuard trust proxy integration", () => {
   it("uses the client IP appended by the proxy when TRUST_PROXY=1 and ignores spoofed leftmost values", async () => {
     const app = await createApp(1);
     try {
-      // Spoofed leftmost XFF changes on every call, but the proxy appends the same real client IP (203.0.113.5).
       const r1 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.1, 203.0.113.5" });
       const r2 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.2, 203.0.113.5" });
       const r3 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.3, 203.0.113.5" });
-      // A different real client IP appended by the proxy gets its own bucket.
       const r4 = await dispatchPost(app, { remoteAddress: "127.0.0.1", forwardedFor: "198.51.100.3, 203.0.113.6" });
 
       expect(r1.status).toBe(201);
@@ -226,6 +334,42 @@ describe("RateLimitGuard trust proxy integration", () => {
       expect(r3.status).toBe(429);
       expect(r3.body).toMatchObject({ error: { code: "RATE_LIMITED" } });
       expect(r4.status).toBe(201);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("allows retry after a failed fund over HTTP, then blocks a second fund for the same address", async () => {
+    const app = await createApp(0);
+    try {
+      // Failed attempt (e.g. missing trustline) returns 400 and does not burn address quota.
+      const r1 = await dispatchPost(app, {
+        url: "/test-limit/fund",
+        remoteAddress: "10.0.0.70",
+        body: { address: "GDEMO_RETRY", fail: true },
+      });
+      // Retry for the same address succeeds with 201 and records the address quota.
+      const r2 = await dispatchPost(app, {
+        url: "/test-limit/fund",
+        remoteAddress: "10.0.0.70",
+        body: { address: "GDEMO_RETRY", fail: false },
+      });
+      // Subsequent fund for the same address (even from another IP) returns 429.
+      const r3 = await dispatchPost(app, {
+        url: "/test-limit/fund",
+        remoteAddress: "10.0.0.71",
+        body: { address: "GDEMO_RETRY", fail: false },
+      });
+
+      expect(r1.status).toBe(400);
+      expect(r2.status).toBe(201);
+      expect(r3.status).toBe(429);
+      expect(r3.body).toMatchObject({
+        error: {
+          code: "RATE_LIMITED",
+          message: "Test funds are limited per hour. Try again later.",
+        },
+      });
     } finally {
       await app.close();
     }

@@ -1,6 +1,15 @@
-import { CanActivate, ExecutionContext, Inject, Injectable, SetMetadata } from "@nestjs/common";
+import {
+  CallHandler,
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  NestInterceptor,
+  SetMetadata,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { type Observable, tap } from "rxjs";
 import { ApiError } from "./api-error";
 
 export const RATE_LIMIT_KEY = "proofmark:rate_limit";
@@ -18,53 +27,21 @@ export const RateLimit = (options: RateLimitOptions) => SetMetadata(RATE_LIMIT_K
 const PRUNE_THRESHOLD = 1000;
 
 @Injectable()
-export class RateLimitGuard implements CanActivate {
+export class RateLimitStore {
   private readonly buckets = new Map<string, number[]>();
 
-  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
+  isLimited(key: string, now: number, windowMs: number, limit: number): boolean {
+    return this.pruneHits(key, now, windowMs).length >= limit;
+  }
 
-  canActivate(context: ExecutionContext): boolean {
-    const options = this.reflector.getAllAndOverride<RateLimitOptions | undefined>(RATE_LIMIT_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (!options) return true;
-
-    const req = context.switchToHttp().getRequest<Request>();
-    const now = Date.now();
-    const ip = extractClientIp(req);
-    const message = options.message ?? "Too many requests. Try again in a minute.";
-
-    const ipKey = `${options.bucket}:ip:${ip}`;
-    const ipHits = this.pruneHits(ipKey, now, options.windowMs);
-    if (ipHits.length >= options.limit) {
-      throw new ApiError(429, "RATE_LIMITED", message);
-    }
-
-    let addrKey: string | null = null;
-    let addrHits: number[] | null = null;
-    if (options.perAddressLimit !== undefined) {
-      const address = extractBodyAddress(req.body);
-      if (address) {
-        addrKey = `${options.bucket}:addr:${address}`;
-        addrHits = this.pruneHits(addrKey, now, options.windowMs);
-        if (addrHits.length >= options.perAddressLimit) {
-          throw new ApiError(429, "RATE_LIMITED", message);
-        }
-      }
-    }
-
-    ipHits.push(now);
-    this.buckets.set(ipKey, ipHits);
-    if (addrKey && addrHits) {
-      addrHits.push(now);
-      this.buckets.set(addrKey, addrHits);
-    }
+  recordHit(key: string, now: number, windowMs: number): void {
+    const active = this.pruneHits(key, now, windowMs);
+    active.push(now);
+    this.buckets.set(key, active);
 
     if (this.buckets.size > PRUNE_THRESHOLD) {
-      this.evictExpired(now, options.windowMs);
+      this.evictExpired(now, windowMs);
     }
-    return true;
   }
 
   private pruneHits(key: string, now: number, windowMs: number): number[] {
@@ -84,6 +61,82 @@ export class RateLimitGuard implements CanActivate {
       if (active.length === 0) this.buckets.delete(key);
       else this.buckets.set(key, active);
     }
+  }
+}
+
+@Injectable()
+export class RateLimitGuard implements CanActivate {
+  constructor(
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(RateLimitStore) private readonly store: RateLimitStore,
+  ) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const options = this.reflector.getAllAndOverride<RateLimitOptions | undefined>(RATE_LIMIT_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!options) return true;
+
+    const req = context.switchToHttp().getRequest<Request>();
+    const now = Date.now();
+    const ip = extractClientIp(req);
+    const message = options.message ?? "Too many requests. Try again in a minute.";
+
+    const ipKey = `${options.bucket}:ip:${ip}`;
+    if (this.store.isLimited(ipKey, now, options.windowMs, options.limit)) {
+      throw new ApiError(429, "RATE_LIMITED", message);
+    }
+
+    if (options.perAddressLimit !== undefined) {
+      const address = extractBodyAddress(req.body);
+      if (address) {
+        const addrKey = `${options.bucket}:addr:${address}`;
+        if (this.store.isLimited(addrKey, now, options.windowMs, options.perAddressLimit)) {
+          throw new ApiError(429, "RATE_LIMITED", message);
+        }
+      }
+    }
+
+    // Always count the IP attempt immediately; per-address quota is recorded
+    // by RateLimitInterceptor only after a 2xx response so failed requests can retry.
+    this.store.recordHit(ipKey, now, options.windowMs);
+    return true;
+  }
+}
+
+@Injectable()
+export class RateLimitInterceptor implements NestInterceptor {
+  constructor(
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(RateLimitStore) private readonly store: RateLimitStore,
+  ) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const options = this.reflector.getAllAndOverride<RateLimitOptions | undefined>(RATE_LIMIT_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!options || options.perAddressLimit === undefined) {
+      return next.handle();
+    }
+
+    const req = context.switchToHttp().getRequest<Request>();
+    const address = extractBodyAddress(req.body);
+    if (!address) {
+      return next.handle();
+    }
+
+    const addrKey = `${options.bucket}:addr:${address}`;
+    return next.handle().pipe(
+      tap(() => {
+        const res = context.switchToHttp().getResponse<Response | undefined>();
+        const status = res?.statusCode ?? 200;
+        if (status >= 200 && status < 300) {
+          this.store.recordHit(addrKey, Date.now(), options.windowMs);
+        }
+      }),
+    );
   }
 }
 

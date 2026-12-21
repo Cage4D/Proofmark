@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
-import { RateLimitGuard } from "./common/rate-limit.guard";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { RateLimitGuard, RateLimitInterceptor, RateLimitStore } from "./common/rate-limit.guard";
 import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { StellarModule } from "./stellar/stellar.module";
@@ -29,6 +29,10 @@ import { AdminModule } from "./admin/admin.module";
     BadgeModule,
     AdminModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: RateLimitGuard }],
+  providers: [
+    RateLimitStore,
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
+  ],
 })
 export class AppModule {}
