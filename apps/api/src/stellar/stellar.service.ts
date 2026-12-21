@@ -12,6 +12,7 @@ const REGISTRY_DEFAULTS = {
 } as const;
 
 const MAINNET_RPC_URL = "https://mainnet.sorobanrpc.com";
+const MAINNET_PASSPHRASE = "Public Global Stellar Network ; September 2015";
 const DUMMY_SIM_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const SIM_BASE_FEE = "100";
 const REGISTRY_SIM_TIMEOUT_SECONDS = 30;
@@ -37,6 +38,10 @@ export class StellarService {
   private server(network: string = env().STELLAR_NETWORK) {
     const url = network === "mainnet" && env().STELLAR_NETWORK !== "mainnet" ? MAINNET_RPC_URL : env().STELLAR_RPC_URL;
     return new StellarSdk.rpc.Server(url, { allowHttp: url.startsWith("http://") });
+  }
+
+  private passphrase(network: Network): string {
+    return network === "mainnet" ? MAINNET_PASSPHRASE : env().STELLAR_NETWORK_PASSPHRASE;
   }
 
   async getContractWasmHash(
@@ -86,9 +91,13 @@ export class StellarService {
     }
   }
 
-  async simulateFootprint(unsignedTxXdr: string): Promise<FootprintContract[]> {
+  async simulateFootprint(
+    unsignedTxXdr: string,
+    network: Network = env().STELLAR_NETWORK,
+  ): Promise<FootprintContract[]> {
+    this.assertNetwork(network);
     try {
-      const tx = StellarSdk.TransactionBuilder.fromXDR(unsignedTxXdr, env().STELLAR_NETWORK_PASSPHRASE);
+      const tx = StellarSdk.TransactionBuilder.fromXDR(unsignedTxXdr, this.passphrase(network));
       if (!("operations" in tx)) {
         throw new ApiError(400, "INVALID_TX", "Proofmark checks Soroban contract calls. This transaction has none.");
       }
@@ -96,7 +105,7 @@ export class StellarService {
       if (ops.length !== 1 || ops[0].type !== "invokeHostFunction") {
         throw new ApiError(400, "INVALID_TX", "Proofmark checks Soroban contract calls. This transaction has none.");
       }
-      const sim = await this.server(env().STELLAR_NETWORK).simulateTransaction(tx);
+      const sim = await this.server(network).simulateTransaction(tx);
       if (StellarSdk.rpc.Api.isSimulationError(sim)) {
         const msg = (sim as { error?: string }).error || "Simulation failed.";
         throw new ApiError(422, "INVALID_TX", msg);
@@ -119,7 +128,7 @@ export class StellarService {
       const contracts: FootprintContract[] = [];
       for (const contractId of contractIds) {
         try {
-          const info = await this.getContractWasmHash("testnet", contractId);
+          const info = await this.getContractWasmHash(network, contractId);
           contracts.push({ contractId, wasmHash: info.wasmHash, isBuiltIn: info.isBuiltIn });
         } catch {
           contracts.push({ contractId, wasmHash: null, isBuiltIn: false });

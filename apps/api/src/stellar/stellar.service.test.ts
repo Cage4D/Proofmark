@@ -176,6 +176,49 @@ describe("StellarService", () => {
     ]);
   });
 
+  it("uses the requested network (including mainnet) in simulateFootprint", async () => {
+    const mainnetPassphrase = "Public Global Stellar Network ; September 2015";
+    const account = new StellarSdk.Account(SOURCE_ACCOUNT, "0");
+    const contract = new StellarSdk.Contract(CONTRACT_A);
+    const invokeTx = new StellarSdk.TransactionBuilder(account, {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: mainnetPassphrase,
+    })
+      .addOperation(contract.call("balance", new StellarSdk.Address(SOURCE_ACCOUNT).toScVal()))
+      .setTimeout(30)
+      .build();
+
+    const keyA = StellarSdk.xdr.LedgerKey.contractData(
+      new StellarSdk.xdr.LedgerKeyContractData({
+        contract: new StellarSdk.Address(CONTRACT_A).toScAddress(),
+        key: StellarSdk.xdr.ScVal.scvLedgerKeyContractInstance(),
+        durability: StellarSdk.xdr.ContractDataDurability.persistent(),
+      }),
+    );
+
+    vi.spyOn(StellarSdk.rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
+      transactionData: {
+        build: () => ({
+          resources: () => ({
+            footprint: () => ({
+              readOnly: () => [keyA],
+              readWrite: () => [],
+            }),
+          }),
+        }),
+      },
+    } as unknown as Awaited<ReturnType<StellarSdk.rpc.Server["simulateTransaction"]>>);
+
+    const svc = new StellarService();
+    const getHashSpy = vi
+      .spyOn(svc, "getContractWasmHash")
+      .mockResolvedValue({ wasmHash: WASM_HASH, isBuiltIn: false });
+
+    const contracts = await svc.simulateFootprint(invokeTx.toXDR(), "mainnet");
+    expect(getHashSpy).toHaveBeenCalledWith("mainnet", CONTRACT_A);
+    expect(contracts).toEqual([{ contractId: CONTRACT_A, wasmHash: WASM_HASH, isBuiltIn: false }]);
+  });
+
   it("resolves a Registry name when fetch_contract_id simulation succeeds", async () => {
     vi.spyOn(StellarSdk.rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
       result: { retval: StellarSdk.nativeToScVal(CONTRACT_A, { type: "string" }) },

@@ -71,6 +71,7 @@ describe("GuardService", () => {
     const svc = new GuardService(prisma, stellar, verification);
     const result = await svc.inspect({ unsignedTxXdr: "BBBB", network: "testnet" });
 
+    expect(stellar.simulateFootprint).toHaveBeenCalledWith("BBBB", "testnet");
     expect(result.decision).toBe("OK");
     expect(result.blockedBy).toEqual([]);
   });

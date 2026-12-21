@@ -34,7 +34,7 @@ export class GuardService {
       throw new ApiError(400, "INVALID_TX", "We couldn't read this transaction.");
     }
     const network: Network = body.network ?? "testnet";
-    const footprint = await this.stellar.simulateFootprint(body.unsignedTxXdr);
+    const footprint = await this.stellar.simulateFootprint(body.unsignedTxXdr, network);
 
     const contracts: GuardResult["contracts"] = [];
     for (const entry of footprint) {
