@@ -11,9 +11,26 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import dotenv from "dotenv";
-import { parseArgs, postRebuildCallback, runRebuild } from "./rebuild";
+import { postRebuildCallback, runRebuild } from "./rebuild";
 
 const ROOT = resolve(__dirname, "..");
+
+function parseArgs(argv: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) continue;
+    const key = arg.slice(2);
+    const next = argv[i + 1];
+    if (next !== undefined && !next.startsWith("--")) {
+      out[key] = next;
+      i++;
+    } else {
+      out[key] = "true";
+    }
+  }
+  return out;
+}
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -57,12 +74,7 @@ async function main() {
 
     await prisma.checkRun.update({
       where: { id: checkId },
-      data: {
-        status: "RUNNING",
-        startedAt: new Date(),
-        summary: "Rebuilding from source in the pinned image.",
-        error: null,
-      },
+      data: { status: "RUNNING", startedAt: new Date(), summary: "Rebuilding from source in the pinned image.", error: null } as any,
     });
     console.log(`Rebuilding ${check.wasmHash} (${check.network}) for check ${checkId}…`);
 
