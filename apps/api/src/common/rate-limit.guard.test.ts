@@ -217,6 +217,58 @@ describe("RateLimitGuard", () => {
       guard.canActivate(makeContext({ ip: "127.0.0.1", headers: { "x-forwarded-for": "198.51.100.2" } })),
     ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
   });
+
+  it("does not clear 1-hour demo-fund history when a 1-minute bucket triggers eviction past the prune threshold", async () => {
+    const store = new RateLimitStore();
+    const fundOptions: RateLimitOptions = {
+      bucket: "demo-fund",
+      limit: 3,
+      windowMs: 3_600_000,
+      perAddressLimit: 1,
+      message: "Test funds are limited per hour. Try again later.",
+    };
+    const shortOptions: RateLimitOptions = {
+      bucket: "guard-inspect",
+      limit: 30,
+      windowMs: 60_000,
+    };
+
+    const fundReflector = { getAllAndOverride: vi.fn().mockReturnValue(fundOptions) } as unknown as Reflector;
+    const shortReflector = { getAllAndOverride: vi.fn().mockReturnValue(shortOptions) } as unknown as Reflector;
+    const fundGuard = new RateLimitGuard(fundReflector, store);
+    const fundInterceptor = new RateLimitInterceptor(fundReflector, store);
+    const shortGuard = new RateLimitGuard(shortReflector, store);
+
+    // Exhaust the 3/hour IP quota (and 1/address on GKEEP1) at t = 0.
+    for (const addr of ["GKEEP1", "GKEEP2", "GKEEP3"]) {
+      const ctx = makeContext({ ip: "10.0.1.1", body: { address: addr } }, { statusCode: 201 });
+      expect(fundGuard.canActivate(ctx)).toBe(true);
+      await firstValueFrom(fundInterceptor.intercept(ctx, { handle: () => of({ ok: true }) }));
+    }
+
+    // Fill 1001 distinct 1-minute buckets to exceed PRUNE_THRESHOLD (1000).
+    for (let i = 0; i < 1001; i++) {
+      expect(shortGuard.canActivate(makeContext({ ip: `192.0.2.${i}` }))).toBe(true);
+    }
+
+    // Advance 2 minutes: past the 1-minute window, well inside the 1-hour demo-fund window.
+    vi.advanceTimersByTime(120_000);
+
+    // Trigger eviction from a 1-minute request.
+    expect(shortGuard.canActivate(makeContext({ ip: "198.51.100.99" }))).toBe(true);
+
+    // Both the 1-hour IP quota and 1-hour per-address quota must still be enforced.
+    expect(() =>
+      fundGuard.canActivate(makeContext({ ip: "10.0.1.1", body: { address: "GFRESH" } })),
+    ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
+    expect(() =>
+      fundGuard.canActivate(makeContext({ ip: "10.0.1.2", body: { address: "GKEEP1" } })),
+    ).toThrowError(expect.objectContaining({ status: 429, code: "RATE_LIMITED" }));
+
+    // After the full 1-hour window passes, demo-fund buckets do expire as expected.
+    vi.advanceTimersByTime(3_480_001);
+    expect(fundGuard.canActivate(makeContext({ ip: "10.0.1.1", body: { address: "GKEEP1" } }))).toBe(true);
+  });
 });
 
 @Controller("test-limit")

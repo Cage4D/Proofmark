@@ -26,9 +26,14 @@ export const RateLimit = (options: RateLimitOptions) => SetMetadata(RATE_LIMIT_K
 
 const PRUNE_THRESHOLD = 1000;
 
+type BucketEntry = {
+  windowMs: number;
+  hits: number[];
+};
+
 @Injectable()
 export class RateLimitStore {
-  private readonly buckets = new Map<string, number[]>();
+  private readonly buckets = new Map<string, BucketEntry>();
 
   isLimited(key: string, now: number, windowMs: number, limit: number): boolean {
     return this.pruneHits(key, now, windowMs).length >= limit;
@@ -37,10 +42,10 @@ export class RateLimitStore {
   recordHit(key: string, now: number, windowMs: number): void {
     const active = this.pruneHits(key, now, windowMs);
     active.push(now);
-    this.buckets.set(key, active);
+    this.buckets.set(key, { windowMs, hits: active });
 
     if (this.buckets.size > PRUNE_THRESHOLD) {
-      this.evictExpired(now, windowMs);
+      this.evictExpired(now);
     }
   }
 
@@ -48,18 +53,18 @@ export class RateLimitStore {
     const cutoff = now - windowMs;
     const existing = this.buckets.get(key);
     if (!existing) return [];
-    const active = existing.filter((ts) => ts > cutoff);
+    const active = existing.hits.filter((ts) => ts > cutoff);
     if (active.length === 0) this.buckets.delete(key);
-    else this.buckets.set(key, active);
+    else this.buckets.set(key, { windowMs, hits: active });
     return active;
   }
 
-  private evictExpired(now: number, maxWindowMs: number): void {
-    const cutoff = now - maxWindowMs;
-    for (const [key, hits] of this.buckets) {
-      const active = hits.filter((ts) => ts > cutoff);
+  private evictExpired(now: number): void {
+    for (const [key, entry] of this.buckets) {
+      const cutoff = now - entry.windowMs;
+      const active = entry.hits.filter((ts) => ts > cutoff);
       if (active.length === 0) this.buckets.delete(key);
-      else this.buckets.set(key, active);
+      else entry.hits = active;
     }
   }
 }
