@@ -130,6 +130,34 @@ export const DemoConfig = z.object({
   tokenIssuer: z.string().optional(),
 });
 
+// Request payloads
+export const GuardInspectRequest = z.object({
+  unsignedTxXdr: z.string().min(1),
+  network: Network.default("testnet"),
+  sourceAccount: z.string().optional(),
+  demoLabel: z.string().optional(),
+});
+
+export const GuardSubmittedRequest = z.object({
+  txHash: z.string().min(1),
+});
+
+export const DemoFundRequest = z.object({
+  address: z.string().min(1),
+});
+
+export const RebuildCallbackRequest = z.object({
+  checkId: z.string().min(1),
+  status: z.enum(["PASSED", "FAILED", "ERROR"]),
+  originalHash: z.string().optional(),
+  rebuiltHash: z.string().optional(),
+  image: z.string().optional(),
+  sourceSha256: z.string().optional(),
+  sourceUri: z.string().optional(),
+  runUrl: z.string().optional(),
+  log: z.string().optional(),
+});
+
 // Response wrappers
 export const HealthResponse = z.object({ data: Health });
 export const LookupResponse = z.object({ data: LookupResult });
@@ -165,3 +193,7 @@ export type GuardResult = z.infer<typeof GuardResult>;
 export type ActivityItem = z.infer<typeof ActivityItem>;
 export type Health = z.infer<typeof Health>;
 export type DemoConfig = z.infer<typeof DemoConfig>;
+export type GuardInspectRequest = z.infer<typeof GuardInspectRequest>;
+export type GuardSubmittedRequest = z.infer<typeof GuardSubmittedRequest>;
+export type DemoFundRequest = z.infer<typeof DemoFundRequest>;
+export type RebuildCallbackRequest = z.infer<typeof RebuildCallbackRequest>;
