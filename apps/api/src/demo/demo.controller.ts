@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
 import { DemoConfigResponse, DemoFundRequest, DemoFundResponse } from "@proofmark/shared";
+import { RateLimit } from "../common/rate-limit.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { DemoService } from "./demo.service";
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
 
 @Controller("v1/demo")
 export class DemoController {
@@ -13,6 +16,13 @@ export class DemoController {
   }
 
   @Post("fund")
+  @RateLimit({
+    bucket: "demo-fund",
+    limit: 3,
+    windowMs: ONE_HOUR_MS,
+    perAddressLimit: 1,
+    message: "Test funds are limited per hour. Try again later.",
+  })
   async fund(@Body(new ZodValidationPipe(DemoFundRequest)) body: DemoFundRequest) {
     const data = await this.demo.fund(body.address);
     return DemoFundResponse.parse({ data });
