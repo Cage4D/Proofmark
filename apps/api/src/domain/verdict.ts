@@ -78,7 +78,9 @@ export function guardDecision(contracts: Pick<GuardContract, "level">[]): { deci
   return { decision: "OK", summary: "Every contract this transaction touches is verified." };
 }
 
+export const STALENESS_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export function staleness(checkedAt: Date, now = new Date()): "fresh" | "stale" {
   const ageMs = now.getTime() - checkedAt.getTime();
-  return ageMs <= 24 * 60 * 60 * 1000 ? "fresh" : "stale";
+  return ageMs <= STALENESS_WINDOW_MS ? "fresh" : "stale";
 }
