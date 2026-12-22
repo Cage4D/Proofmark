@@ -1,6 +1,23 @@
 # Proofmark
 
-Anyone about to use a Stellar app can see, **before signing**, whether the contract's code matches its published source.
+**Know what you're signing.** Before you sign a Stellar transaction, Proofmark tells you whether each contract it touches runs the code its authors published.
+
+Two vaults on testnet ask for the same 10 USDC deposit. One of them quietly keeps 1%. In a wallet they look alike. Proofmark tells them apart, because only one can prove where its code came from.
+
+- **Site:** <https://proofmark-puce.vercel.app>
+- **Try it:** [/demo](https://proofmark-puce.vercel.app/demo), with a throwaway testnet account. No wallet needed.
+
+## Check our claims in ten seconds
+
+```sh
+node scripts/check-chain.mjs
+```
+
+No install, no keys, no Docker, and it doesn't call our API. It reads Stellar testnet directly and checks that `orbit-vault` runs the code we say, hashes that code again on your machine, and reads the verdicts recorded on-chain: one **Rebuilt and matched**, one **Does not match its source**. Needs Node 22.12 or newer.
+
+To rebuild the source yourself and compare, with Docker: `pnpm install && pnpm rebuild:verify -- --wasm-hash e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`
+
+## How it works
 
 Proofmark resolves a contract (Registry name, contract ID, or code fingerprint), collects build proof (SEP-58 source rebuild + SEP-55 GitHub attestation + Stellar Expert validation), turns it into one plain verdict, and checks every contract a transaction touches before you sign it.
 
@@ -63,6 +80,7 @@ pnpm typecheck # workspace typecheck
 pnpm build # workspace builds
 pnpm contracts:test # cargo test across all three contracts
 pnpm contracts:deploy # build + upload wasm, deploy to testnet, allowlist the verifier
+pnpm contracts:extend # keep contracts and verdicts from expiring on testnet (no keys needed)
 pnpm contracts:deploy -- --only=vault # redeploy only orbit-vault from contracts/orbit-vault/target/.../orbit_vault.wasm
 pnpm rebuild:verify -- --wasm-hash <64-hex> # standalone SEP-58 rebuild in local Docker + hash compare
 pnpm worker:rebuild -- --check <checkId> # run a queued SEP58_REBUILD check and POST the signed callback
@@ -89,6 +107,7 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 | POST | `/v1/guard/inspect` | Check every contract a tx touches |
 | POST | `/v1/guard/inspections/:id/submitted` | Record a signed tx outcome |
 | GET | `/v1/activity` | Recent verdicts/activity feed |
+| GET | `/v1/stats` | Codes checked, codes with proof, Guard decisions in 24 hours |
 | GET | `/v1/demo/config` | Demo addresses + balances |
 | POST | `/v1/demo/fund` | Friendbot-fund the demo account |
 | POST | `/v1/internal/rebuild-callback` | Rebuild runner callback (HMAC `x-proofmark-signature`) |
@@ -150,6 +169,13 @@ contracts/ Soroban contracts: verdicts, orbit-vault, orbit-vault-copycat
 scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish helpers
 .github/workflows/ ci, rebuild (SEP-58 verifier), release-orbit-vault (SEP-55 + SEP-58 proof)
 ```
+
+## Deploying
+
+- **API and Postgres (Render):** create a Blueprint from `render.yaml`. Set `PUBLIC_API_URL` to the service's own `https://` address. In production the API refuses to start with a localhost address, because that URL is written into every on-chain verdict.
+- **Web (Vercel):** set `NEXT_PUBLIC_API_BASE_URL` to the API's address, not the site's own, then redeploy.
+- **Rebuild results (GitHub):** set the repo variable `REBUILD_CALLBACK_URL` to `<api>/v1/internal/rebuild-callback` and the secret `REBUILD_CALLBACK_SECRET` to the same value as the API.
+- **Expiry:** Soroban storage lapses about 7 days after each deploy or verdict. Run `pnpm contracts:extend` to push it to about 60 days.
 
 ## Notes
 
