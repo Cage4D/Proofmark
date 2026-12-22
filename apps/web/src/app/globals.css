@@ -97,6 +97,8 @@ a.pm-li__tx:hover { color: var(--text); }
 .list-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .sk { display: block; height: 14px; border-radius: var(--radius-s); background: var(--raise); }
 .sk--name { width: 60%; max-width: 180px; height: 20px; }
+.sk--row { width: 92px; }
+.sk--tag { width: 74px; }
 .sk--pill { height: 22px; border-radius: var(--radius-pill); }
 
 /* Why a load is taking a while. Empty for the first five seconds. */
