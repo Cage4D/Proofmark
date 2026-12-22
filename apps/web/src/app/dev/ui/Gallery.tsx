@@ -22,19 +22,26 @@ import { StatCard } from "@/components/StatCard";
 import { Toast, notify } from "@/components/Toast";
 import { VerdictBlock } from "@/components/VerdictBlock";
 import { VerdictPill } from "@/components/VerdictPill";
+import { DEMO_VAULT_ID, SITE_ORIGIN, badgeMarkdown } from "@/lib/links";
+import { ORBIT_VAULT } from "@/lib/orbit-vault";
 import type { VerdictState } from "@/lib/verdict";
 
 const STATES: VerdictState[] = ["MATCHED", "ATTESTED", "BUILT_IN", "NONE", "MISMATCH", "CHECKING"];
-const HASH = "9d4e2b17c0a85f6e3b1d…a4f0";
-const STEPS = ["fetch github.com/cage4d/orbit-vault @ 8f3c1a2", "use build image stellar/cli:30.0.1", "build contracts/orbit-vault"];
+const { codeShort: HASH, commit, repo, buildImage } = ORBIT_VAULT;
+const STEPS = [`fetch github.com/${repo} @ ${commit}`, `use build image ${buildImage}`, "build contracts/orbit-vault"];
 const NAV = [{ id: "Button", label: "Button" }, { id: "SearchBox", label: "Search box" }, { id: "GuardDialog", label: "Guard" }];
 
-const id = (tail: string) => `C${"A".repeat(51)}${tail}`;
-const usdc: GuardRow = { contractId: id("USDC"), name: "USDC", level: "BUILT_IN", isBuiltIn: true, reason: "This is Stellar's built-in token contract. It has no custom code." };
-const vault: GuardRow = { contractId: id("7VQX"), name: "Orbit Vault", level: "MATCHED", isBuiltIn: false, reason: "We rebuilt this from cage4d/orbit-vault at 8f3c1a2 and got identical code." };
-const copycat: GuardRow = { contractId: id("4MVA"), name: "Orbit Vault (copycat, for the demo)", level: "NONE", isBuiltIn: false, reason: "No build proof found for this code." };
-const mismatch: GuardRow = { ...copycat, name: "orbit-token", level: "MISMATCH", reason: "The published source builds different code from what is on-chain." };
-const longName: GuardRow = { ...copycat, contractId: id("L0NG"), name: "unverified/northwind-liquidity-router-and-settlement-vault-v12-final" };
+// Contracts and transactions are the real testnet ones in the README. Only the long-name rows are placeholders.
+const TX = {
+  verdict: "bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc",
+  deposit: "6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd",
+};
+const placeholderId = (tail: string) => `C${"A".repeat(51)}${tail}`;
+const usdc: GuardRow = { contractId: "CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX", name: "Demo USDC", level: "BUILT_IN", isBuiltIn: true, reason: "This is Stellar's built-in token contract. It has no custom code." };
+const vault: GuardRow = { contractId: DEMO_VAULT_ID, name: "Orbit Vault", level: "MATCHED", isBuiltIn: false, reason: `We rebuilt this from ${repo} at ${commit} and got identical code.` };
+const copycat: GuardRow = { contractId: "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV", name: "Orbit Vault (copycat, for the demo)", level: "NONE", isBuiltIn: false, reason: "No build proof found for this code." };
+const mismatch: GuardRow = { ...copycat, contractId: "CAQR7PTJL4346MHFLGIIEQEVRTNXV3TNXTPDHJCSL5T6TIGFORDG7KOX", name: "Mismatch fixture", level: "MISMATCH", reason: "The published source builds different code from what is on-chain." };
+const longName: GuardRow = { ...copycat, contractId: placeholderId("L0NG"), name: "unverified/placeholder-with-a-very-long-name-to-test-wrapping-v12" };
 
 const GUARD: Record<string, GuardState> = {
   "Stop: not verified": { status: "ready", decision: "WARN", summary: "1 contract in this transaction has no build proof.", contracts: [usdc, copycat] },
@@ -42,15 +49,15 @@ const GUARD: Record<string, GuardState> = {
   "Block: does not match": { status: "ready", decision: "BLOCK", summary: "A contract in this transaction does not match its published source.", contracts: [mismatch, usdc] },
   Checking: { status: "checking" },
   "Couldn't check": { status: "failed", message: "Stellar testnet isn't answering right now. Try again in a minute." },
-  "Worst case: many contracts, long names": { status: "ready", decision: "WARN", summary: "8 contracts in this transaction have no build proof.", contracts: [vault, usdc, ...Array.from({ length: 8 }, (_, i) => ({ ...longName, contractId: id(`L0N${i}`) }))] },
+  "Worst case: many contracts, long names": { status: "ready", decision: "WARN", summary: "8 contracts in this transaction have no build proof.", contracts: [vault, usdc, ...Array.from({ length: 8 }, (_, i) => ({ ...longName, contractId: placeholderId(`L0N${i}`) }))] },
 };
 
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const ACTIVITY: ActivityItem[] = [
-  { type: "check", at: ago(12), contractId: vault.contractId, displayName: "orbit-vault", level: "MATCHED", txHash: "a91f".padEnd(60, "0") + "0e03" },
+  { type: "check", at: ago(12), contractId: vault.contractId, displayName: "orbit-vault", level: "MATCHED", txHash: TX.verdict },
   { type: "guard", at: ago(40), decision: "WARN", contractCount: 3, txHash: null },
-  { type: "guard", at: ago(70), decision: "OK", contractCount: 1, txHash: "4b9e".padEnd(60, "0") + "c21f" },
-  { type: "guard", at: ago(90), decision: "WARN", contractCount: 3, txHash: "77d0".padEnd(60, "0") + "0b18" },
+  { type: "guard", at: ago(70), decision: "OK", contractCount: 1, txHash: TX.deposit },
+  { type: "guard", at: ago(90), decision: "WARN", contractCount: 3, txHash: TX.deposit },
   { type: "guard", at: ago(4000), decision: "BLOCK", contractCount: 2, txHash: null },
   { type: "check", at: ago(200000), contractId: copycat.contractId, displayName: null, level: "NONE" },
   { type: "check", at: ago(900000), contractId: longName.contractId, displayName: longName.name, level: "ATTESTED" },
@@ -69,7 +76,7 @@ export function Gallery() {
 
   return (
     <main className="wrap gallery">
-      <h1 className="pm-heading">Components. <em>Every part in every state, with made-up data. Development only.</em></h1>
+      <h1 className="pm-heading">Components. <em>Every part in every state, with example data. Development only.</em></h1>
 
       <Specimen name="Button" note="White is the one main action; cyan is only Don't sign">
         <Row>
@@ -77,7 +84,7 @@ export function Gallery() {
           <ButtonLink href="/how">How we verify</ButtonLink>
           <Button variant="accent">Don&apos;t sign</Button>
           <Button variant="ghost">Sign anyway</Button>
-          <CopyCommand command="npm i @proofmark/guard" />
+          <CopyCommand command="node scripts/check-chain.mjs" />
         </Row>
         <Row>
           <Button variant="primary" disabled>Continue to sign</Button>
@@ -142,30 +149,30 @@ export function Gallery() {
         </div>
       </Specimen>
 
-      <Specimen name="StatCard" note="Sample and live">
+      <Specimen name="StatCard" note="With a total, and a large number">
         <Grid>
-          <StatCard source="Checked on testnet" sample value={38} of={1204}><p>contract codes we&apos;ve checked have build proof.</p></StatCard>
-          <StatCard source="Guard, last 24 hours" value={12847}><p>transactions checked before signing. 9 stopped.</p></StatCard>
+          <StatCard source="Example figures" value={1} of={2}><p>contract codes we&apos;ve checked have build proof.</p></StatCard>
+          <StatCard source="Example figures" value={1234567}><p>transactions checked before signing.</p></StatCard>
         </Grid>
       </Specimen>
 
       <Specimen name="BadgeSnippet" note="Badge for every verdict, and the box">
         <Row>{STATES.map((s) => <Badge key={s} verdict={s} />)}</Row>
-        <BadgeSnippet verdict="MATCHED" markdown="[![Proofmark](badge.svg)](page)" display="[![Proofmark](https://proofmark.dev/badge/testnet/CAOR…7VQX.svg)](https://proofmark.dev/c/testnet/CAOR…7VQX)" />
+        <BadgeSnippet verdict="MATCHED" markdown={badgeMarkdown("testnet", DEMO_VAULT_ID, SITE_ORIGIN)} display={badgeMarkdown("testnet", ORBIT_VAULT.contractShort, SITE_ORIGIN)} />
       </Specimen>
 
       <Specimen name="CodeBlock" note="With a label, and with Copy">
         <Grid>
           <CodeBlock title="Add the check to your app" aside="@proofmark/guard" code={"// before you ask the wallet to sign\nimport { inspectTransaction } from '@proofmark/guard'"} />
-          <CodeBlock title="Install" copy code="npm i @proofmark/guard" />
+          <CodeBlock title="Check our claims" copy code="node scripts/check-chain.mjs" />
         </Grid>
       </Specimen>
 
       <Specimen name="RebuildTerminal" note="Matched, running, didn't match. Only on the ice band">
         <div className="pm-ice specimen-ice">
-          <RebuildTerminal title="rebuild: orbit-vault @ 8f3c1a2" duration="2m 41s" steps={STEPS} result="matched" rebuilt={HASH} onchain={HASH} />
-          <RebuildTerminal title="rebuild: orbit-vault @ 8f3c1a2" steps={STEPS} result="running" progress={0.4} onchain={HASH} />
-          <RebuildTerminal title="rebuild: orbit-vault @ 8f3c1a2" duration="2m 41s" steps={STEPS} result="mismatch" rebuilt="77b01c…09ee" onchain={HASH} />
+          <RebuildTerminal title={`rebuild: orbit-vault @ ${commit}`} steps={STEPS} result="matched" rebuilt={HASH} onchain={HASH} />
+          <RebuildTerminal title={`rebuild: orbit-vault @ ${commit}`} steps={STEPS} result="running" progress={0.4} onchain={HASH} />
+          <RebuildTerminal title="rebuild: mismatch fixture" steps={["fetch source-tampered.tar.gz", `use build image ${buildImage}`, "build orbit-vault"]} result="mismatch" rebuilt="3fd970274b43ccc94a34…7c51" onchain="0deb336907d3b78aec47…efac" />
         </div>
       </Specimen>
 
@@ -183,7 +190,7 @@ export function Gallery() {
       </Specimen>
 
       <Specimen name="Toast" note="Press to see them in place">
-        <Row><Toast message="Deposited 10 USDC" txHash={"4b9e".padEnd(60, "0") + "c21f"} /><Toast message="Copied" /></Row>
+        <Row><Toast message="Deposited 10 USDC" txHash={TX.deposit} /><Toast message="Copied" /></Row>
         <Row><Button small onClick={() => notify("Not signed. Nothing left your account.")}>Show a toast</Button></Row>
       </Specimen>
 

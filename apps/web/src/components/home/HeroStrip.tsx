@@ -41,7 +41,6 @@ export function HeroStrip() {
       </ProductCard>
       <ProductCard title="Code fingerprints." text="See every contract running the same code." href="/search">
         <p className="still-hash">{ORBIT_VAULT.codeShort}</p>
-        <p className="still-note">1 contract we know runs this code</p>
         <UiRow mono label={ORBIT_VAULT.contractShort}><span>{ORBIT_VAULT.name}</span></UiRow>
       </ProductCard>
     </div>
