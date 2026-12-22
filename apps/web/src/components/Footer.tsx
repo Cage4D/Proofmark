@@ -51,9 +51,7 @@ export function Footer() {
             <ul>
               <li>Verdict contract</li>
               <li className="foot-id">
-                {VERDICT_CONTRACT_ID
-                  ? <ExternalLink href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)} ↗</ExternalLink>
-                  : "Not deployed yet"}
+                <ExternalLink href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)} ↗</ExternalLink>
               </li>
               <li><ExternalLink href={EXPLORER}>Testnet explorer</ExternalLink></li>
             </ul>

@@ -19,7 +19,7 @@ export function StripChecks() {
       {data?.slice(0, ROWS).map((item, i) => {
         const id = item.contractId;
         const name = item.type === "guard" ? "Guard" : item.displayName || (id ? shortId(id) : "Contract");
-        return <UiRow key={`${item.at} ${i}`} label={name}><Outcome item={item} short /></UiRow>;
+        return <UiRow key={`${item.at} ${i}`} label={<span className="strip-name">{name}</span>}><Outcome item={item} short /></UiRow>;
       })}
     </ProductCard>
   );
