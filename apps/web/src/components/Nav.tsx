@@ -6,16 +6,29 @@ import { AnnouncementBar } from "./AnnouncementBar";
 import { ButtonLink } from "./Button";
 import { Logo } from "./Logo";
 import { GITHUB_REPO } from "@/lib/links";
+import { useHealth } from "@/lib/queries";
 import { useFocusSearch } from "@/lib/useFocusSearch";
 
-function PageBar({ pathname }: { pathname: string }) {
-  if (pathname === "/") {
+/** "Live" is a claim, so it waits for the API to answer. */
+function HomeBar() {
+  const health = useHealth();
+  if (health.isError) {
     return (
-      <AnnouncementBar link={{ href: "/demo", label: "Try the demo" }}>
-        <b>Proofmark is live on Stellar testnet.</b> Watch the Guard stop a copycat deposit.
+      <AnnouncementBar link={{ href: "/how", label: "How we verify" }}>
+        <b>Checks are offline right now.</b> You can still read how a verdict is made.
       </AnnouncementBar>
     );
   }
+  return (
+    <AnnouncementBar link={{ href: "/demo", label: "Try the demo" }}>
+      {health.data?.ok && <b>Proofmark is live on Stellar testnet. </b>}
+      Watch the Guard stop a copycat deposit.
+    </AnnouncementBar>
+  );
+}
+
+function PageBar({ pathname }: { pathname: string }) {
+  if (pathname === "/") return <HomeBar />;
   if (pathname === "/demo") {
     return (
       <AnnouncementBar>
