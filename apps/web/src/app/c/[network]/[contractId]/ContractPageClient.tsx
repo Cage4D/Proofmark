@@ -15,7 +15,6 @@ import { api, apiErrorCode, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { badgeMarkdown } from "@/lib/links";
 import { currentVerdict, isRunning } from "@/lib/proof";
-import { useStartOver } from "@/lib/queries";
 import { isVerified } from "@/lib/verdict";
 
 function registryNote(contract: ContractInfo) {
@@ -48,7 +47,6 @@ function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: 
 export function ContractPageClient({ network, contractId }: { network: string; contractId: string }) {
   const queryClient = useQueryClient();
   const queryKey = ["contract", network, contractId];
-  const startOver = useStartOver(queryKey);
 
   const contractQuery = useQuery({
     queryKey,
@@ -91,7 +89,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
     );
   }
   if (contractQuery.isError && !contractQuery.data) {
-    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} id={contractId} onRetry={startOver} /></main>;
+    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} id={contractId} onRetry={() => contractQuery.refetch()} /></main>;
   }
 
   const { contract, wasm, verdict, checks, sharedWith } = contractQuery.data;

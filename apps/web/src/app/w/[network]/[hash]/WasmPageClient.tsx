@@ -9,10 +9,8 @@ import { VerdictPill } from "@/components/VerdictPill";
 import { WaitNote } from "@/components/WaitNote";
 import { api, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { currentVerdict, isRunning } from "@/lib/proof";
-import { useStartOver } from "@/lib/queries";
 
 export function WasmPageClient({ network, hash }: { network: string; hash: string }) {
-  const startOver = useStartOver(["wasm", network, hash]);
   const query = useQuery({
     queryKey: ["wasm", network, hash],
     queryFn: () => api.getWasm(network, hash),
@@ -28,7 +26,7 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
             Check the fingerprint, or look up a contract instead.
           </Message>
         ) : (
-          <Message title="We couldn't load this code fingerprint." action={<Button variant="primary" onClick={startOver}>Retry</Button>}>
+          <Message title="We couldn't load this code fingerprint." action={<Button variant="primary" onClick={() => query.refetch()}>Retry</Button>}>
             {isUnreachable(query.error) ? "We couldn't reach Proofmark. Try again in a minute." : status === 503 ? "Stellar testnet isn't answering right now. Try again in a minute." : "Something went wrong on our side. Try again in a minute."}
           </Message>
         )}
