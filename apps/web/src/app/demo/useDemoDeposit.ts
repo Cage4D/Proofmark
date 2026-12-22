@@ -6,7 +6,7 @@ import { inspectTransaction } from "@proofmark/guard";
 import type { DemoConfig, GuardResult } from "@proofmark/shared";
 import type { GuardState } from "@/components/GuardDialog";
 import { notify } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { api, wakeServer } from "@/lib/api";
 import { buildDeposit, signLocally, submit } from "@/lib/demo";
 import { API_BASE } from "@/lib/links";
 
@@ -79,6 +79,8 @@ export function useDemoDeposit({
     setDeposit({ vault, guard: { status: "checking" } });
     try {
       const xdr = await buildDeposit(config, config.contracts[vault].contractId, address);
+      // The page may have been open long enough for the server to fall asleep again.
+      await wakeServer();
       const result = await inspectTransaction(xdr, {
         network: "testnet",
         apiBase: API_BASE,

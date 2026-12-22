@@ -6,10 +6,13 @@ import { ContractSearch } from "@/components/ContractSearch";
 import { Message } from "@/components/Message";
 import { ContractList, OnChainRecord, ProofDetails, ProofFacts, ProofFactsLoading } from "@/components/Proof";
 import { VerdictPill } from "@/components/VerdictPill";
-import { api, apiErrorStatus } from "@/lib/api";
+import { WaitNote } from "@/components/WaitNote";
+import { api, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { currentVerdict, isRunning } from "@/lib/proof";
+import { useStartOver } from "@/lib/queries";
 
 export function WasmPageClient({ network, hash }: { network: string; hash: string }) {
+  const startOver = useStartOver(["wasm", network, hash]);
   const query = useQuery({
     queryKey: ["wasm", network, hash],
     queryFn: () => api.getWasm(network, hash),
@@ -25,8 +28,8 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
             Check the fingerprint, or look up a contract instead.
           </Message>
         ) : (
-          <Message title="We couldn't load this code fingerprint." action={<Button variant="primary" onClick={() => query.refetch()}>Retry</Button>}>
-            {status === 503 ? "Stellar testnet isn't answering right now. Try again in a minute." : "Something went wrong on our side. Try again in a minute."}
+          <Message title="We couldn't load this code fingerprint." action={<Button variant="primary" onClick={startOver}>Retry</Button>}>
+            {isUnreachable(query.error) ? "We couldn't reach Proofmark. Try again in a minute." : status === 503 ? "Stellar testnet isn't answering right now. Try again in a minute." : "Something went wrong on our side. Try again in a minute."}
           </Message>
         )}
       </main>
@@ -48,7 +51,7 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
                 <p className="proof-reason">{state === "CHECKING" ? "Checking this code…" : data.verdict.reason}</p>
                 <div className="proof-actions"><ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink></div>
               </>
-            ) : <i className="sk sk--name" />}
+            ) : <><i className="sk sk--name" /><WaitNote /></>}
           </div>
           {data ? <ProofFacts wasm={data.wasm} checks={data.checks} checkedAt={data.verdict.checkedAt} /> : <ProofFactsLoading />}
         </div>
