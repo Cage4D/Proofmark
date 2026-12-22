@@ -15,7 +15,7 @@ import { readBalances, readVaultBalance } from "@/lib/demo";
 import { useDemoStore } from "@/lib/demoStore";
 import { shortId } from "@/lib/format";
 import { txUrl } from "@/lib/links";
-import { useDemoConfig, useStartOver } from "@/lib/queries";
+import { useDemoConfig } from "@/lib/queries";
 import { DEMO_VAULTS, useDemoDeposit } from "./useDemoDeposit";
 
 function Demo({ config }: { config: DemoConfig }) {
@@ -133,7 +133,6 @@ function Demo({ config }: { config: DemoConfig }) {
 
 export default function DemoPage() {
   const config = useDemoConfig();
-  const startOver = useStartOver(["demo-config"]);
   return (
     <main className="wrap demo">
       <div className="demo-head">
@@ -141,7 +140,7 @@ export default function DemoPage() {
         <p>Both vaults ask for the same deposit. Pick one and see what Proofmark tells you before anything is signed.</p>
       </div>
       {config.data ? <Demo config={config.data} /> : config.isError ? (
-        <Message level="h2" title="The demo didn't load." action={<Button variant="primary" onClick={startOver}>Retry</Button>}>
+        <Message level="h2" title="The demo didn't load." action={<Button variant="primary" onClick={() => config.refetch()}>Retry</Button>}>
           We couldn&apos;t reach Proofmark. Try again in a minute.
         </Message>
       ) : (
