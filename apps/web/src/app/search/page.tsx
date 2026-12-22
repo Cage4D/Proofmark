@@ -8,7 +8,8 @@ import { Suspense, useEffect } from "react";
 import { Button } from "@/components/Button";
 import { ContractSearch } from "@/components/ContractSearch";
 import { Message } from "@/components/Message";
-import { api, apiErrorStatus } from "@/lib/api";
+import { WaitNote } from "@/components/WaitNote";
+import { api, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { INVALID_QUERY, parseQuery } from "@/lib/query";
 
@@ -42,13 +43,15 @@ function Results({ q }: { q: string }) {
     : null;
   useEffect(() => { if (target) router.replace(target); }, [target, router]);
 
-  if (lookup.isPending || target) return <p className="looking" role="status">Looking up {shortId(q)}…</p>;
+  if (lookup.isPending || target) {
+    return <><p className="looking" role="status">Looking up {shortId(q)}…</p><WaitNote /></>;
+  }
 
   if (lookup.isError && apiErrorStatus(lookup.error) !== 404) {
     const status = apiErrorStatus(lookup.error);
     if (status === 400) return <Message level="h2" title={INVALID_QUERY} />;
     return (
-      <Message level="h2" title={status === 503 ? "Stellar testnet isn't answering right now." : "We couldn't finish that lookup."} action={<Button onClick={() => lookup.refetch()}>Retry</Button>}>
+      <Message level="h2" title={isUnreachable(lookup.error) ? "We couldn't reach Proofmark." : status === 503 ? "Stellar testnet isn't answering right now." : "We couldn't finish that lookup."} action={<Button onClick={() => lookup.refetch()}>Retry</Button>}>
         Try again in a minute.
       </Message>
     );

@@ -22,7 +22,7 @@ export default function Home() {
     <main>
       <section className="hero pm-grid">
         <div className="wrap">
-          <h1 className="pm-display-xl">Know what you&apos;re signing.</h1>
+          <h1 className="pm-display-xl">Catch the fake contract before it takes a cut.</h1>
           <p className="pm-sub">
             Anyone about to use a Stellar app can see, before signing, whether the contract&apos;s code matches its published source.
           </p>

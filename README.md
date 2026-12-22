@@ -1,6 +1,6 @@
 # Proofmark
 
-**Know what you're signing.** Before you sign a Stellar transaction, Proofmark tells you whether each contract it touches runs the code its authors published.
+**Catch the fake contract before it takes a cut.** Before you sign a Stellar transaction, Proofmark tells you whether each contract it touches runs the code its authors published.
 
 Two vaults on testnet ask for the same 10 USDC deposit. One of them quietly keeps 1%. In a wallet they look alike. Proofmark tells them apart, because only one can prove where its code came from.
 
@@ -61,13 +61,19 @@ cp apps/api/.env.example apps/api/.env
 
 Key vars (no secrets committed): `DATABASE_URL`, `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`, `HORIZON_URL`, `DEMO_ISSUER_SECRET`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID`, `DEMO_TOKEN_ID`, `GITHUB_TOKEN`, `REBUILD_REPO`, `REBUILD_CALLBACK_SECRET`, `VERDICTS_CONTRACT_ID`, `VERIFIER_SECRET`.
 
+Copy the four public contract IDs from [Testnet IDs](#testnet-ids--tx-hashes) into `VERDICTS_CONTRACT_ID`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID` and `DEMO_TOKEN_ID`, so that searching for `orbit-vault` by name works.
+
+**With no secrets filled in**, the API and web app start, and search, contract pages and verdicts work against real testnet data. The `/demo` deposit does not: it needs a testnet key that can send Demo USDC, and we don't publish ours. To run it locally, deploy your own copies with `pnpm contracts:deploy` (it needs `STELLAR_SOURCE_SECRET` and `DEMO_ISSUER_ADDRESS` in a root `.env.local`, and the contracts built to Wasm), then put the IDs it writes and your testnet `DEMO_ISSUER_SECRET` in `apps/api/.env`.
+
+The web app needs no env file. Its options are in `apps/web/.env.example`.
+
 ### One start command (real API + web)
 
 ```sh
-pnpm setup && pnpm dev
+pnpm run setup && pnpm dev
 ```
 
-`pnpm setup` installs deps, starts Postgres, builds `@proofmark/shared`, generates the Prisma client, pushes the schema, and seeds local rows. `pnpm dev` starts the API (`:4000`) and web (`:3000`).
+Type `run`: plain `pnpm setup` is a different command, built into pnpm. `pnpm run setup` installs deps, starts Postgres, builds `@proofmark/shared`, generates the Prisma client, pushes the schema, and runs the real checks on a few testnet contracts. `pnpm dev` starts the API (`:4000`) and web (`:3000`).
 
 ### Useful commands
 
@@ -108,11 +114,11 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 | POST | `/v1/guard/inspections/:id/submitted` | Record a signed tx outcome |
 | GET | `/v1/activity` | Recent verdicts/activity feed |
 | GET | `/v1/stats` | Codes checked, codes with proof, Guard decisions in 24 hours |
-| GET | `/v1/demo/config` | Demo addresses + balances |
-| POST | `/v1/demo/fund` | Friendbot-fund the demo account |
+| GET | `/v1/demo/config` | Demo contract IDs and network addresses |
+| POST | `/v1/demo/fund` | Send 100 Demo USDC to the demo account |
 | POST | `/v1/internal/rebuild-callback` | Rebuild runner callback (HMAC `x-proofmark-signature`) |
 | GET | `/v1/badge/:network/:id.svg` | Verification badge |
-| POST | `/v1/admin/reseed` | Re-seed demo rows (`x-admin-token`) |
+| POST | `/v1/admin/reseed` | Run the seed checks again (`x-admin-token`) |
 
 ## Testnet IDs / tx hashes
 

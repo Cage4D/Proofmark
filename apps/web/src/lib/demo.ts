@@ -71,7 +71,13 @@ export async function setUpAccount(config: DemoConfig, keypair: Keypair, onStep:
   const before = await readBalances(config, address);
   if ((before.usdc ?? 0) >= DEPOSIT) return before;
   try {
-    const funded = await api.demoFund(address);
+    const funded = await api.demoFund(address).catch(async (error) => {
+      // Every visitor is paid from one account, so two at once can collide. The payment may still have landed.
+      if (apiErrorStatus(error) !== 503) throw error;
+      const now = await readBalances(config, address);
+      if ((now.usdc ?? 0) >= DEPOSIT) return { usdcBalance: now.usdc, xlmBalance: now.xlm };
+      return api.demoFund(address);
+    });
     const after = await readBalances(config, address);
     return { xlm: after.xlm ?? Number(funded.xlmBalance), usdc: after.usdc ?? Number(funded.usdcBalance) };
   } catch (error) {
