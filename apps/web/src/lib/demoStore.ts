@@ -7,6 +7,9 @@ import { SetupError, setUpAccount, type Balances, type SetupStep } from "./demo"
 
 export type LogEntry = { id: number; message: string; txHash?: string };
 
+/** How the last deposit into each vault ended. It decides what the page points to next. */
+export type Outcomes = Partial<Record<"real" | "copycat", "stopped" | "deposited">>;
+
 type DemoState = {
   status: "idle" | "setting-up" | "ready" | "failed";
   step: SetupStep;
@@ -16,9 +19,11 @@ type DemoState = {
   secret?: string;
   balances: Balances;
   log: LogEntry[];
+  outcomes: Outcomes;
   setUp: (config: DemoConfig) => Promise<void>;
   reset: (config: DemoConfig) => Promise<void>;
   addLog: (message: string, txHash?: string) => void;
+  setOutcome: (vault: keyof Outcomes, outcome: "stopped" | "deposited") => void;
 };
 
 const KEY = "proofmark.demo.secret";
@@ -40,6 +45,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   step: "creating",
   balances: EMPTY,
   log: [],
+  outcomes: {},
 
   async setUp(config) {
     if (get().status === "setting-up" || get().status === "ready") return;
@@ -58,11 +64,15 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   async reset(config) {
     if (get().status === "setting-up") return;
     try { sessionStorage.removeItem(KEY); } catch { /* nothing stored */ }
-    set({ status: "idle", address: undefined, secret: undefined, balances: EMPTY, log: [] });
+    set({ status: "idle", address: undefined, secret: undefined, balances: EMPTY, log: [], outcomes: {} });
     await get().setUp(config);
   },
 
   addLog(message, txHash) {
     set(({ log }) => ({ log: [{ id: (log[0]?.id ?? 0) + 1, message, txHash }, ...log].slice(0, 5) }));
+  },
+
+  setOutcome(vault, outcome) {
+    set(({ outcomes }) => ({ outcomes: { ...outcomes, [vault]: outcome } }));
   },
 }));
