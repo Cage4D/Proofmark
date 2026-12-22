@@ -194,3 +194,7 @@ scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish 
 
 - [Cage4D](https://github.com/Cage4D)
 - Agboola Olamidipupo
+
+## Licence
+
+[MIT](LICENSE)
