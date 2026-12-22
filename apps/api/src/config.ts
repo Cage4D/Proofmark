@@ -29,6 +29,14 @@ const EnvSchema = z.object({
   DEMO_COPYCAT_ID: z.string().optional(),
   DEMO_TOKEN_ID: z.string().optional(),
   REGISTRY_CONTRACT_ID: z.string().optional(),
+}).superRefine((value, ctx) => {
+  // PUBLIC_API_URL is written into every on-chain verdict, so a localhost value would be recorded for good.
+  if (value.NODE_ENV !== "production") return;
+  for (const key of ["PUBLIC_API_URL", "PUBLIC_WEB_URL"] as const) {
+    if (["localhost", "127.0.0.1"].includes(new URL(value[key]).hostname)) {
+      ctx.addIssue({ code: "custom", path: [key], message: "must be the public URL in production" });
+    }
+  }
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -8,6 +8,7 @@ import { LookupModule } from "./lookup/lookup.module";
 import { ContractsModule } from "./contracts/contracts.module";
 import { WasmModule } from "./wasm/wasm.module";
 import { ActivityModule } from "./activity/activity.module";
+import { StatsModule } from "./stats/stats.module";
 import { GuardModule } from "./guard/guard.module";
 import { DemoModule } from "./demo/demo.module";
 import { InternalModule } from "./internal/internal.module";
@@ -23,6 +24,7 @@ import { AdminModule } from "./admin/admin.module";
     ContractsModule,
     WasmModule,
     ActivityModule,
+    StatsModule,
     GuardModule,
     DemoModule,
     InternalModule,

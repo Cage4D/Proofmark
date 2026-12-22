@@ -108,6 +108,14 @@ export const ActivityItem = z.object({
   txHash: z.string().nullable().optional(),
 });
 
+/** Counts from our own database. `codesWithProof` is MATCHED or ATTESTED on the latest check. */
+export const Stats = z.object({
+  codesChecked: z.number().int().nonnegative(),
+  codesWithProof: z.number().int().nonnegative(),
+  guardChecks24h: z.number().int().nonnegative(),
+  guardFlagged24h: z.number().int().nonnegative(),
+});
+
 export const Health = z.object({
   ok: z.boolean(),
   network: Network,
@@ -171,6 +179,7 @@ export const VerifyResponse = z.object({
   }),
 });
 export const ActivityResponse = z.object({ data: z.object({ items: z.array(ActivityItem) }) });
+export const StatsResponse = z.object({ data: Stats });
 export const GuardInspectResponse = z.object({ data: GuardResult });
 export const GuardSubmittedResponse = z.object({ data: z.object({ ok: z.boolean() }) });
 export const DemoFundResponse = z.object({ data: z.object({ accountId: z.string(), usdcBalance: z.string(), xlmBalance: z.string() }) });
@@ -191,6 +200,7 @@ export type LookupResult = z.infer<typeof LookupResult>;
 export type GuardContract = z.infer<typeof GuardContract>;
 export type GuardResult = z.infer<typeof GuardResult>;
 export type ActivityItem = z.infer<typeof ActivityItem>;
+export type Stats = z.infer<typeof Stats>;
 export type Health = z.infer<typeof Health>;
 export type DemoConfig = z.infer<typeof DemoConfig>;
 export type GuardInspectRequest = z.infer<typeof GuardInspectRequest>;

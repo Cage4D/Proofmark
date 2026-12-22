@@ -40,7 +40,7 @@ export default function DocsPage() {
             Pass the unsigned transaction to <a href={GUARD_PACKAGE} target="_blank" rel="noreferrer">@proofmark/guard</a> before
             you open the wallet. You get back one decision, one sentence, and every contract the transaction touches.
           </p>
-          <CodeBlock title="Install" copy code="npm i @proofmark/guard" />
+          <p>It isn&apos;t on npm yet. For now, copy the <code>packages/guard</code> folder from our repo into your workspace.</p>
           <CodeBlock title="Example" copy code={GUARD_SNIPPET} />
           <dl className="docs-list">
             <div><dt>OK</dt><dd>Every contract is verified. Let the person sign.</dd></div>

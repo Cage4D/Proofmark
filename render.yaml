@@ -1,0 +1,35 @@
+# Render blueprint for the Proofmark API and its database.
+# Render asks for every `sync: false` value when the blueprint is created. Testnet keys only.
+databases:
+  - name: proofmark-db
+    plan: free
+
+services:
+  - type: web
+    name: proofmark-api
+    runtime: node
+    plan: free
+    # devDependencies are needed to build, and NODE_ENV=production would skip them.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm --filter @proofmark/shared build && pnpm --filter @proofmark/api prisma:generate && pnpm --filter @proofmark/api build
+    startCommand: pnpm --filter @proofmark/api prisma:push && pnpm --filter @proofmark/api start:prod
+    healthCheckPath: /v1/health
+    envVars:
+      - { key: NODE_VERSION, value: 22.12.0 }
+      - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "1" }
+      - key: DATABASE_URL
+        fromDatabase: { name: proofmark-db, property: connectionString }
+      - { key: CORS_ORIGIN, value: "https://proofmark-puce.vercel.app" }
+      - { key: PUBLIC_WEB_URL, value: "https://proofmark-puce.vercel.app" }
+      # This service's own https://….onrender.com address. It is written into on-chain verdicts.
+      - { key: PUBLIC_API_URL, sync: false }
+      - { key: VERDICTS_CONTRACT_ID, value: CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC }
+      - { key: DEMO_VAULT_ID, value: CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN }
+      - { key: DEMO_COPYCAT_ID, value: CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV }
+      - { key: DEMO_TOKEN_ID, value: CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX }
+      - { key: REBUILD_REPO, value: Cage4D/Proofmark }
+      - { key: VERIFIER_SECRET, sync: false }
+      - { key: DEMO_ISSUER_SECRET, sync: false }
+      - { key: GITHUB_TOKEN, sync: false }
+      - { key: REBUILD_CALLBACK_SECRET, sync: false }
+      - { key: ADMIN_TOKEN, generateValue: true }
