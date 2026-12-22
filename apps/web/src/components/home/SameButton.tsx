@@ -2,10 +2,9 @@ import { ButtonStill } from "../Button";
 import type { GuardRow } from "../GuardDialog";
 import { DuelSide } from "./DuelSide";
 
-const usdc: GuardRow = { contractId: "CBIE…USDC", name: "USDC", level: "BUILT_IN", isBuiltIn: true };
-const token: GuardRow = { contractId: "CDMN…T0KN", name: "orbit-token", level: "ATTESTED", isBuiltIn: false };
-const copycat: GuardRow = { contractId: "CCQ7…4MVA", name: "Orbit Vault (copycat)", level: "NONE", isBuiltIn: false };
-const vault: GuardRow = { contractId: "CAOR…7VQX", name: "Orbit Vault", level: "MATCHED", isBuiltIn: false };
+const usdc: GuardRow = { contractId: "CAK2…LECX", name: "USDC", level: "BUILT_IN", isBuiltIn: true };
+const copycat: GuardRow = { contractId: "CCXA…GYDV", name: "Orbit Vault (copycat)", level: "NONE", isBuiltIn: false };
+const vault: GuardRow = { contractId: "CD7M…NJYN", name: "Orbit Vault", level: "MATCHED", isBuiltIn: false };
 
 export function SameButton() {
   return (
@@ -22,19 +21,19 @@ export function SameButton() {
           <DuelSide
             name="Orbit Vault (copycat, for the demo)"
             verdict="NONE"
-            summary="Deposit 10 USDC touches 3 contracts. One has no build proof."
+            summary="Deposit 10 USDC touches 2 contracts. One has no build proof."
             alert="Orbit Vault (copycat) isn't verified. Nobody has shown this code matches a published source."
-            contracts={[copycat, usdc, token]}
+            contracts={[copycat, usdc]}
             actions={<><ButtonStill variant="accent">Don&apos;t sign</ButtonStill><ButtonStill variant="ghost">Sign anyway</ButtonStill></>}
             note="Not signed. Nothing left your account."
           />
           <DuelSide
             name="Orbit Vault"
             verdict="MATCHED"
-            summary="Deposit 10 USDC touches 3 contracts. All of them match their published source."
-            contracts={[vault, usdc, token]}
+            summary="Deposit 10 USDC touches 2 contracts. Both are accounted for."
+            contracts={[vault, usdc]}
             actions={<><ButtonStill variant="primary">Continue to sign</ButtonStill><ButtonStill variant="ghost">Cancel</ButtonStill></>}
-            note="Deposited 10 USDC. Transaction 4b9e…c21f on testnet."
+            note="You sign knowing what the code is."
           />
         </div>
       </div>
