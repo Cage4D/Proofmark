@@ -662,6 +662,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
+  /v1/stats:
+    get:
+      tags: [activity]
+      operationId: getStats
+      summary: Counts of testnet codes checked and Guard decisions
+      responses:
+        '200':
+          description: Current counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [codesChecked, codesWithProof, guardChecks24h, guardFlagged24h]
+                    properties:
+                      codesChecked: { type: integer, minimum: 0 }
+                      codesWithProof: { type: integer, minimum: 0, description: Latest verdict is MATCHED or ATTESTED. }
+                      guardChecks24h: { type: integer, minimum: 0 }
+                      guardFlagged24h: { type: integer, minimum: 0, description: Decision was WARN or BLOCK. }
+              example:
+                data: { codesChecked: 7, codesWithProof: 1, guardChecks24h: 4, guardFlagged24h: 2 }
+
   /v1/activity:
     get:
       tags: [activity]
