@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CHECK_MS, GapChip } from "../GapChip";
+import { GapChip } from "../GapChip";
 import { HandsCanvas } from "../Hands";
+import { useCopycatCheck } from "./useCopycatCheck";
 import { STILL, handsDraw } from "@/lib/hands";
 import { canMove, gsap, isAhead, useGSAP } from "@/lib/motion";
 import { useCanvas } from "@/lib/useCanvas";
@@ -10,14 +11,15 @@ import { useCanvas } from "@/lib/useCanvas";
 /**
  * Moment 1 (SITE.md §8). The hands reach for each other as they scroll in and stop short while they are still fully on
  * screen. The check appears in the gap and the wave starts in the same instant, so nobody has scrolled past it.
- * It plays once, then stays on the approved still frame.
+ * It plays once, then stays on the approved still frame. The check is a real lookup of our copycat vault.
  */
 export function GapArt() {
   const root = useRef<HTMLDivElement>(null);
   const [frame] = useState(() => ({ ...STILL }));
   const [draw] = useState(() => handsDraw("both", frame));
   const { ref, redraw } = useCanvas(draw);
-  const [chip, setChip] = useState<"waiting" | "checking" | "settled">("settled");
+  const [waiting, setWaiting] = useState(false);
+  const { check, run } = useCopycatCheck();
   const wave = useRef<gsap.core.Tween>(null);
 
   function runWave() {
@@ -30,11 +32,13 @@ export function GapArt() {
 
   useGSAP(() => {
     const art = root.current!;
-    if (!canMove() || !isAhead(art)) return;
+    if (!canMove() || !isAhead(art)) {
+      run();
+      return;
+    }
     frame.arrive = 0;
-    setChip("waiting");
+    setWaiting(true);
     redraw();
-    const settle = gsap.delayedCall(CHECK_MS / 1000, () => setChip("settled")).pause();
     // Scrubs its own value: killing the trigger rewinds that value, and the hands must stay where they met.
     const scrub = { at: 0 };
     let met = false;
@@ -52,8 +56,8 @@ export function GapArt() {
         frame.arrive = 1;
         redraw();
         reach.scrollTrigger?.kill();
-        setChip("checking");
-        settle.restart(true);
+        setWaiting(false);
+        run();
         runWave();
       },
       scrollTrigger: { trigger: art, start: "top bottom", end: "center 65%", scrub: true },
@@ -64,7 +68,7 @@ export function GapArt() {
   return (
     <div className="gap-art" ref={root}>
       <HandsCanvas ref={ref} part="both" />
-      <GapChip state={chip} onRun={runWave} />
+      <GapChip name="Orbit Vault (copycat)" check={waiting ? "WAITING" : check} onRun={() => { run(); runWave(); }} />
     </div>
   );
 }

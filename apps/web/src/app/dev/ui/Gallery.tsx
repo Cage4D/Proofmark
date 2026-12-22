@@ -22,7 +22,7 @@ import { StatCard } from "@/components/StatCard";
 import { Toast, notify } from "@/components/Toast";
 import { VerdictBlock } from "@/components/VerdictBlock";
 import { VerdictPill } from "@/components/VerdictPill";
-import { DEMO_VAULT_ID, SITE_ORIGIN, badgeMarkdown } from "@/lib/links";
+import { DEMO_COPYCAT_ID, DEMO_VAULT_ID, SITE_ORIGIN, badgeMarkdown } from "@/lib/links";
 import { ORBIT_VAULT } from "@/lib/orbit-vault";
 import type { VerdictState } from "@/lib/verdict";
 
@@ -39,7 +39,7 @@ const TX = {
 const placeholderId = (tail: string) => `C${"A".repeat(51)}${tail}`;
 const usdc: GuardRow = { contractId: "CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX", name: "Demo USDC", level: "BUILT_IN", isBuiltIn: true, reason: "This is Stellar's built-in token contract. It has no custom code." };
 const vault: GuardRow = { contractId: DEMO_VAULT_ID, name: "Orbit Vault", level: "MATCHED", isBuiltIn: false, reason: `We rebuilt this from ${repo} at ${commit} and got identical code.` };
-const copycat: GuardRow = { contractId: "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV", name: "Orbit Vault (copycat, for the demo)", level: "NONE", isBuiltIn: false, reason: "No build proof found for this code." };
+const copycat: GuardRow = { contractId: DEMO_COPYCAT_ID, name: "Orbit Vault (copycat, for the demo)", level: "NONE", isBuiltIn: false, reason: "No build proof found for this code." };
 const mismatch: GuardRow = { ...copycat, contractId: "CAQR7PTJL4346MHFLGIIEQEVRTNXV3TNXTPDHJCSL5T6TIGFORDG7KOX", name: "Mismatch fixture", level: "MISMATCH", reason: "The published source builds different code from what is on-chain." };
 const longName: GuardRow = { ...copycat, contractId: placeholderId("L0NG"), name: "unverified/placeholder-with-a-very-long-name-to-test-wrapping-v12" };
 
@@ -138,7 +138,7 @@ export function Gallery() {
         <Grid>{STATES.map((s) => <VerdictBlock key={s} name="Orbit Vault" verdict={s} />)}</Grid>
       </Specimen>
 
-      <Specimen name="GapChip" note="Press it to rerun the check"><GapChip /></Specimen>
+      <Specimen name="GapChip" note="Checking, an answer, and no answer"><Row>{(["CHECKING", "NONE", "MATCHED", "MISMATCH", "FAILED"] as const).map((s) => <GapChip key={s} name="Orbit Vault (copycat)" check={s} />)}</Row></Specimen>
 
       <Specimen name="RecentChecks" note="List, loading, empty, error">
         <RecentChecks items={ACTIVITY} />
