@@ -7,6 +7,7 @@ export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID |
 
 export const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL ?? "https://proofmark-puce.vercel.app";
 export const DEMO_VAULT_ID = "CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN";
+export const DEMO_COPYCAT_ID = "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV";
 
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
 export const contractUrl = (id: string) => `${EXPLORER}/contract/${id}`;

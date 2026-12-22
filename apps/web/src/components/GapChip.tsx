@@ -1,28 +1,19 @@
-"use client";
+import { Pill, VerdictPill } from "./VerdictPill";
+import type { VerdictState } from "@/lib/verdict";
 
-import { useEffect, useRef, useState } from "react";
-import { VerdictPill } from "./VerdictPill";
-import { canMove } from "@/lib/motion";
+/** "WAITING" keeps the chip hidden until the hands meet. "FAILED" means we have no answer, so no verdict is shown. */
+export type GapCheck = VerdictState | "WAITING" | "FAILED";
 
-export const CHECK_MS = 700;
-
-/** Sits in the gap between the hands. Pressing it reruns the check: Checking…, then the same verdict. */
-export function GapChip({ state = "settled", onRun }: { state?: "waiting" | "checking" | "settled"; onRun?: () => void }) {
-  const [rerunning, setRerunning] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  function rerun() {
-    clearTimeout(timer.current);
-    setRerunning(true);
-    timer.current = setTimeout(() => setRerunning(false), canMove() ? CHECK_MS : 300);
-    onRun?.();
-  }
-
+/** Sits in the gap between the hands. Pressing it looks the contract up again. */
+export function GapChip({ name, check, onRun }: { name: string; check: GapCheck; onRun?: () => void }) {
   return (
-    <button type="button" className="pm-gapchip" data-state={state} onClick={rerun}>
-      <span aria-hidden="true">Before you sign</span>
-      <span className="gapchip-pill" role="status"><VerdictPill verdict={rerunning || state !== "settled" ? "CHECKING" : "NONE"} /></span>
+    <button type="button" className="pm-gapchip" data-state={check} onClick={onRun}>
+      <span>{name}</span>
+      <span className="gapchip-pill" role="status">
+        {check === "FAILED"
+          ? <Pill tone="builtin">Couldn&apos;t check. Try again.</Pill>
+          : <VerdictPill verdict={check === "WAITING" ? "CHECKING" : check} />}
+      </span>
       <span className="sr-only">Run the check again</span>
     </button>
   );

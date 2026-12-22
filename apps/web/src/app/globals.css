@@ -68,11 +68,14 @@ canvas, svg { display: block; }
 .pm-verdict__line--checking { color: var(--muted); }
 .pm-verdict__line--builtin { color: var(--soft); }
 .pm-gapchip { font: inherit; cursor: pointer; transition: border-color var(--dur-press), transform var(--dur-press), opacity var(--dur-dialog) var(--ease-out); }
-.pm-gapchip[data-state="waiting"] { visibility: hidden; opacity: 0; }
+.pm-gapchip:not([data-state="NONE"]) { border-color: var(--line-2); box-shadow: none; }
+.pm-gapchip[data-state="WAITING"] { visibility: hidden; opacity: 0; }
 .pm-gapchip:active { transform: scale(.98); }
 .pm-gapchip .gapchip-pill { display: grid; justify-items: center; min-width: 188px; }
-.pm-gapchip .pm-pill { font: 500 13px/1.3 var(--font-sans); color: var(--warn); }
-.pm-gapchip .pm-pill--checking { color: var(--accent); }
+.pm-gapchip .pm-pill { font: 500 13px/1.3 var(--font-sans); }
+.pm-gapchip .pm-pill--unverified { color: var(--warn); }
+.pm-gapchip :is(.pm-pill--checking, .pm-pill--verified) { color: var(--accent); }
+.pm-gapchip .pm-pill--mismatch { color: var(--bad); }
 
 /* Badge colours follow the pill mapping */
 .pm-badge--builtin b, .pm-badge--checking b { background: var(--line-2); color: var(--text); }
