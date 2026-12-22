@@ -12,9 +12,9 @@ import { API_BASE } from "@/lib/links";
 
 export type DemoVaultId = "real" | "copycat";
 
-export const DEMO_VAULTS: { id: DemoVaultId; title: string; note?: string }[] = [
-  { id: "copycat", title: "Orbit Vault (copycat, for the demo)", note: "Same app, different contract code." },
-  { id: "real", title: "Orbit Vault" },
+export const DEMO_VAULTS: { id: DemoVaultId; title: string; note: string }[] = [
+  { id: "copycat", title: "Orbit Vault (copycat, for the demo)", note: "It looks the same, but its code keeps 1% of every deposit." },
+  { id: "real", title: "Orbit Vault", note: "The real one. Your whole deposit stays yours." },
 ];
 
 export type PendingDeposit = {
@@ -56,12 +56,14 @@ export function useDemoDeposit({
   wallet,
   secret,
   addLog,
+  setOutcome,
 }: {
   config: DemoConfig;
   address?: string;
   wallet: string | null;
   secret?: string;
   addLog: (message: string, txHash?: string) => void;
+  setOutcome: (vault: DemoVaultId, outcome: "stopped" | "deposited") => void;
 }) {
   const queryClient = useQueryClient();
   const [deposit, setDeposit] = useState<PendingDeposit | null>(null);
@@ -101,6 +103,7 @@ export function useDemoDeposit({
     attempt.current++;
     if (deposit?.guard.status === "ready") {
       notify("Not signed. Nothing left your account.");
+      setOutcome(deposit.vault, "stopped");
       addLog(`Not signed: deposit into ${findVaultTitle(deposit.vault)}`);
     }
     setDeposit(null);
@@ -119,6 +122,7 @@ export function useDemoDeposit({
       const { hash, confirmed } = await submit(config, signed);
       if (confirmed) {
         notify("Deposited 10 USDC", hash);
+        setOutcome(vault, "deposited");
         addLog(`Deposited 10 USDC into ${title}`, hash);
       } else {
         notify("Sent, but testnet hasn't confirmed it yet.", hash);
