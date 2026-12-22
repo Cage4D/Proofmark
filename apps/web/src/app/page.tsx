@@ -4,18 +4,18 @@ import { BadgeSnippet } from "@/components/BadgeSnippet";
 import { ButtonLink } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ContractSearch } from "@/components/ContractSearch";
-import { CopyCommand } from "@/components/CopyButton";
 import { DeepDive } from "@/components/DeepDive";
 import { Seal } from "@/components/Seal";
-import { StatCard } from "@/components/StatCard";
 import { FocusSearchButton } from "@/components/home/FocusSearchButton";
 import { GapArt } from "@/components/home/GapArt";
 import { HeroStrip } from "@/components/home/HeroStrip";
 import { LiveChecks } from "@/components/home/LiveChecks";
+import { LiveStats } from "@/components/home/LiveStats";
 import { SameButton } from "@/components/home/SameButton";
+import { badgeMarkdown, DEMO_VAULT_ID, SITE_ORIGIN } from "@/lib/links";
 import { GUARD_SNIPPET } from "@/lib/snippets";
 
-const BADGE = "[![Proofmark](https://proofmark.dev/badge/testnet/CAOR…7VQX.svg)](https://proofmark.dev/c/testnet/CAOR…7VQX)";
+const BADGE = badgeMarkdown("testnet", DEMO_VAULT_ID, SITE_ORIGIN);
 
 export default function Home() {
   return (
@@ -44,10 +44,7 @@ export default function Home() {
           </p>
         </div>
         <GapArt />
-        <div className="wrap stats">
-          <StatCard source="Checked on testnet" sample value={38} of={1204}><p>contract codes we&apos;ve checked have build proof.</p></StatCard>
-          <StatCard source="Guard, last 24 hours" sample value={214}><p>transactions checked before signing. 9 stopped.</p></StatCard>
-        </div>
+        <LiveStats />
       </section>
 
       <SameButton />
@@ -103,7 +100,7 @@ export default function Home() {
             <p className="pm-lede">No wallet, no account. Look one up, or watch the Guard stop a copycat on testnet.</p>
             <div className="ctas">
               <ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink>
-              <CopyCommand command="npm i @proofmark/guard" />
+              <ButtonLink href="/docs#guard">Add the Guard to your app</ButtonLink>
             </div>
           </div>
           <Seal />
