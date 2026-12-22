@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ActivityItem } from "@proofmark/shared";
 import { Button } from "./Button";
 import { Pill, VerdictPill } from "./VerdictPill";
+import { WaitNote } from "./WaitNote";
 import { plural, shortId, timeAgo } from "@/lib/format";
 import { txUrl } from "@/lib/links";
 import { canMove, gsap, useGSAP } from "@/lib/motion";
@@ -64,11 +65,12 @@ export function RecentChecks({ items, loading, error, onRetry }: {
 }) {
   if (loading) {
     return (
-      <div className="pm-list" role="status">
-        <span className="sr-only">Loading recent checks</span>
+      <div className="pm-list">
+        <span className="sr-only" role="status">Loading recent checks</span>
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="pm-li" aria-hidden="true"><i className="sk" /><i className="sk sk--name" /><i className="sk sk--pill" /><i className="sk" /></div>
         ))}
+        <WaitNote />
       </div>
     );
   }

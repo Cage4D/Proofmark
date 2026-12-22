@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import type { Decision, GuardContract } from "@proofmark/shared";
 import { Button } from "./Button";
 import { VerdictPill } from "./VerdictPill";
+import { WaitNote } from "./WaitNote";
 import { shortId } from "@/lib/format";
 import { isVerified } from "@/lib/verdict";
 
@@ -71,6 +72,7 @@ export function GuardDialog({ state, acknowledged = false, signing = false, safe
             <div aria-hidden="true">
               {[0, 1, 2].map((i) => <div key={i} className="pm-row"><i className="sk sk--name" /><VerdictPill verdict="CHECKING" /></div>)}
             </div>
+            <WaitNote />
           </>
         )}
         {state.status === "failed" && <div className="pm-alert alert-plain">We couldn&apos;t check this transaction: {state.message}</div>}

@@ -10,10 +10,12 @@ import { Message } from "@/components/Message";
 import { ContractList, OnChainRecord, ProofDetails, ProofFacts, ProofFactsLoading } from "@/components/Proof";
 import { notify } from "@/components/Toast";
 import { VerdictPill } from "@/components/VerdictPill";
-import { api, apiErrorCode, apiErrorStatus } from "@/lib/api";
+import { WaitNote } from "@/components/WaitNote";
+import { api, apiErrorCode, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { badgeMarkdown } from "@/lib/links";
 import { currentVerdict, isRunning } from "@/lib/proof";
+import { useStartOver } from "@/lib/queries";
 import { isVerified } from "@/lib/verdict";
 
 function registryNote(contract: ContractInfo) {
@@ -31,10 +33,14 @@ function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: 
       </Message>
     );
   }
-  const testnetDown = status === 503 || code === "RPC_DOWN";
+  const reason = isUnreachable(error)
+    ? "We couldn't reach Proofmark. Try again in a minute."
+    : status === 503 || code === "RPC_DOWN"
+      ? "Stellar testnet isn't answering right now. Try again in a minute."
+      : "Something went wrong on our side. Try again in a minute.";
   return (
     <Message title="We couldn't load this contract." action={<Button variant="primary" onClick={onRetry}>Retry</Button>}>
-      {testnetDown ? "Stellar testnet isn't answering right now. Try again in a minute." : "Something went wrong on our side. Try again in a minute."}
+      {reason}
     </Message>
   );
 }
@@ -42,6 +48,7 @@ function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: 
 export function ContractPageClient({ network, contractId }: { network: string; contractId: string }) {
   const queryClient = useQueryClient();
   const queryKey = ["contract", network, contractId];
+  const startOver = useStartOver(queryKey);
 
   const contractQuery = useQuery({
     queryKey,
@@ -77,14 +84,14 @@ export function ContractPageClient({ network, contractId }: { network: string; c
     return (
       <main className="proof-head pm-grid">
         <div className="wrap">
-          <div role="status"><span className="sr-only">Loading this contract</span><p className="proof-kind">Contract</p><h1 className="proof-title">{shortId(contractId)}</h1><i className="sk sk--name" /></div>
+          <div><span className="sr-only" role="status">Loading this contract</span><p className="proof-kind">Contract</p><h1 className="proof-title">{shortId(contractId)}</h1><i className="sk sk--name" /><WaitNote /></div>
           <ProofFactsLoading />
         </div>
       </main>
     );
   }
   if (contractQuery.isError && !contractQuery.data) {
-    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} id={contractId} onRetry={() => contractQuery.refetch()} /></main>;
+    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} id={contractId} onRetry={startOver} /></main>;
   }
 
   const { contract, wasm, verdict, checks, sharedWith } = contractQuery.data;
