@@ -228,7 +228,7 @@ Top nav: logo (home), Search (focuses the search box), **Try the demo**, Docs (P
 ## 7. Copy
 
 - **Pitch line (word for word):** Anyone about to use a Stellar app can see, before signing, whether the contract's code matches its published source.
-- **Home headline:** "Know what you're signing."
+- **Home headline:** "Catch the fake contract before it takes a cut."
 - **Home sub:** the pitch line.
 - **Search placeholder:** "Registry name, contract ID or code fingerprint"
 - **Example chips:** "orbit-vault", "Orbit Vault (copycat)", "Blend pool factory (testnet)"

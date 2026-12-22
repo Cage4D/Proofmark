@@ -1,7 +1,8 @@
 import { Badge } from "../BadgeSnippet";
 import { ButtonStill } from "../Button";
 import { ProductCard, UiRow } from "../ProductCard";
-import { Pill, VerdictPill } from "../VerdictPill";
+import { VerdictPill } from "../VerdictPill";
+import { StripChecks } from "./StripChecks";
 import { ORBIT_VAULT } from "@/lib/orbit-vault";
 
 const Value = ({ children }: { children: string }) => <span className="pm-row__v">{children}</span>;
@@ -32,14 +33,7 @@ export function HeroStrip() {
           <ButtonStill variant="ghost" small>Sign anyway</ButtonStill>
         </div>
       </ProductCard>
-      <ProductCard title="Recent checks." text="Every lookup and Guard decision on testnet, live." href="/#checks">
-        <UiRow label="orbit-vault"><VerdictPill verdict="MATCHED" short /></UiRow>
-        <UiRow label="blend-pool-factory"><VerdictPill verdict="NONE" short /></UiRow>
-        <UiRow label="Guard"><Pill tone="verified">Signed</Pill></UiRow>
-        <UiRow label="orbit-vault-copycat"><VerdictPill verdict="NONE" short /></UiRow>
-        <UiRow label="Guard"><Pill tone="unverified">Stopped</Pill></UiRow>
-        <UiRow label="reflector-base"><VerdictPill verdict="NONE" short /></UiRow>
-      </ProductCard>
+      <StripChecks />
       <ProductCard title="A badge for your README." text="Show people the contract is the code in your repo." href="/docs#badge">
         <div className="still-badge"><Badge verdict="MATCHED" /></div>
         <pre className="still-code">[![Proofmark](…/v1/badge/testnet/CD7M…NJYN.svg)](…/c/testnet/CD7M…NJYN)</pre>
