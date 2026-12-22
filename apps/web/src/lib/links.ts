@@ -3,7 +3,7 @@ export const GITHUB_REPO = "https://github.com/Cage4D/Proofmark";
 export const GUARD_PACKAGE = `${GITHUB_REPO}/tree/main/packages/guard`;
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
-export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID || null;
+export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID || "CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC";
 
 export const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL ?? "https://proofmark-puce.vercel.app";
 export const DEMO_VAULT_ID = "CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN";

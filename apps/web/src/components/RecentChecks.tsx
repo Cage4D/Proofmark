@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ActivityItem } from "@proofmark/shared";
 import { Button } from "./Button";
 import { Pill, VerdictPill } from "./VerdictPill";
+import { WaitNote } from "./WaitNote";
 import { plural, shortId, timeAgo } from "@/lib/format";
 import { txUrl } from "@/lib/links";
 import { canMove, gsap, useGSAP } from "@/lib/motion";
@@ -27,8 +28,10 @@ function CheckList({ items }: { items: ActivityItem[] }) {
   return <ul className="pm-list" ref={list}>{items.map((item, i) => <CheckRow key={ids.indexOf(ids[i]) === i ? ids[i] : `${ids[i]} ${i}`} item={item} />)}</ul>;
 }
 
-function Outcome({ item }: { item: ActivityItem }) {
-  if (item.type === "check") return item.level ? <VerdictPill verdict={item.level} short={item.level === "NONE"} /> : null;
+/** `short` is for narrow places, where only the verdict itself fits. */
+export function Outcome({ item, short }: { item: ActivityItem; short?: boolean }) {
+  if (item.type === "check") return item.level ? <VerdictPill verdict={item.level} short={short || item.level === "NONE"} /> : null;
+  if (short) return <Pill tone={item.decision === "OK" ? "verified" : item.decision === "BLOCK" ? "mismatch" : "unverified"}>{item.txHash ? "Signed" : item.decision === "OK" ? "All verified" : "Flagged"}</Pill>;
   // "Signed" is only true once a transaction hash came back.
   if (item.decision === "OK") return item.txHash ? <VerdictPill guard="allow" /> : <Pill tone="verified">All verified</Pill>;
   if (item.decision === "BLOCK") return <VerdictPill verdict="MISMATCH" />;
@@ -64,11 +67,12 @@ export function RecentChecks({ items, loading, error, onRetry }: {
 }) {
   if (loading) {
     return (
-      <div className="pm-list" role="status">
-        <span className="sr-only">Loading recent checks</span>
+      <div className="pm-list">
+        <span className="sr-only" role="status">Loading recent checks</span>
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="pm-li" aria-hidden="true"><i className="sk" /><i className="sk sk--name" /><i className="sk sk--pill" /><i className="sk" /></div>
         ))}
+        <WaitNote />
       </div>
     );
   }

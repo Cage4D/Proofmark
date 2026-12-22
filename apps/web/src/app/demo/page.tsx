@@ -1,21 +1,37 @@
 "use client";
 
 import "./demo.css";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { DemoConfig } from "@proofmark/shared";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { GuardModal } from "@/components/GuardDialog";
 import { Message } from "@/components/Message";
 import { notify } from "@/components/Toast";
+import { WaitNote } from "@/components/WaitNote";
 import { AccountCard } from "@/components/demo/AccountCard";
 import { VaultCard } from "@/components/demo/VaultCard";
 import { readBalances, readVaultBalance } from "@/lib/demo";
-import { useDemoStore } from "@/lib/demoStore";
+import { useDemoStore, type Outcomes } from "@/lib/demoStore";
 import { shortId } from "@/lib/format";
 import { txUrl } from "@/lib/links";
 import { useDemoConfig } from "@/lib/queries";
-import { DEMO_VAULTS, useDemoDeposit } from "./useDemoDeposit";
+import { DEMO_VAULTS, useDemoDeposit, type DemoVaultId } from "./useDemoDeposit";
+
+/** What to do after each deposit: copycat first, then the real vault, then its proof. */
+function nextStep(vault: DemoVaultId, outcomes: Outcomes, realId: string) {
+  if (vault === "real") {
+    return outcomes.real === "deposited" && <>Done. <Link href={`/c/testnet/${realId}`}>See the proof behind this vault</Link></>;
+  }
+  if (!outcomes.copycat || outcomes.real === "deposited") return null;
+  return (
+    <>
+      {outcomes.copycat === "stopped" ? "Nothing left your account. " : "This vault kept 1% of that deposit. "}
+      <a href="#vault-real">Now try the real Orbit Vault</a>
+    </>
+  );
+}
 
 function Demo({ config }: { config: DemoConfig }) {
   const account = useDemoStore();
@@ -54,7 +70,11 @@ function Demo({ config }: { config: DemoConfig }) {
     wallet,
     secret: account.secret,
     addLog: account.addLog,
+    setOutcome: account.setOutcome,
   });
+
+  // One white button at a time: the copycat until it has been tried, then the real vault.
+  const suggested: DemoVaultId = account.outcomes.copycat ? "real" : "copycat";
 
   async function toggleWallet() {
     if (wallet) return setWallet(null);
@@ -86,6 +106,9 @@ function Demo({ config }: { config: DemoConfig }) {
         {DEMO_VAULTS.map(({ id, title, note }) => (
           <VaultCard
             key={id}
+            id={`vault-${id}`}
+            suggested={id === suggested}
+            next={nextStep(id, account.outcomes, config.contracts.real.contractId)}
             title={title}
             note={note}
             balance={balances.data?.[id] ?? null}
@@ -99,7 +122,7 @@ function Demo({ config }: { config: DemoConfig }) {
       <section className="happened">
         <h2>What just happened</h2>
         {account.log.length === 0 ? (
-          <div className="pm-list"><p className="pm-empty">Nothing yet. Deposit into either vault to see the check.</p></div>
+          <div className="pm-list"><p className="pm-empty">Nothing yet. Deposit into the copycat to see the check.</p></div>
         ) : (
           <ul className="pm-list" aria-live="polite">
             {account.log.map(({ id, message: text, txHash }) => (
@@ -136,14 +159,18 @@ export default function DemoPage() {
     <main className="wrap demo">
       <div className="demo-head">
         <h1>Try the before-you-sign check</h1>
-        <p>Both vaults ask for the same deposit. Pick one and see what Proofmark tells you before anything is signed.</p>
+        <p>Start with the copycat. Press Deposit and Proofmark checks the transaction before anything is signed.</p>
       </div>
-      {config.data ? <Demo config={config.data} /> : config.isError ? (
+      {config.data ? (config.data.tokenIssuer && config.data.contracts.real.contractId && config.data.contracts.copycat.contractId ? <Demo config={config.data} /> : (
+        <Message level="h2" title="The demo isn't set up on this server." action={<ButtonLink variant="primary" href="/search">Search for a contract</ButtonLink>}>
+          It needs a testnet key that can send Demo USDC. The README says how to add one. Everything else works without it.
+        </Message>
+      )) : config.isError ? (
         <Message level="h2" title="The demo didn't load." action={<Button variant="primary" onClick={() => config.refetch()}>Retry</Button>}>
           We couldn&apos;t reach Proofmark. Try again in a minute.
         </Message>
       ) : (
-        <div className="account" role="status">Opening the demo…</div>
+        <div className="account"><p role="status">Opening the demo…</p><WaitNote /></div>
       )}
     </main>
   );
