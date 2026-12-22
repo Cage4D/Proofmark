@@ -98,7 +98,9 @@ a.pm-li__tx:hover { color: var(--text); }
 .list-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .sk { display: block; height: 14px; border-radius: var(--radius-s); background: var(--raise); }
 .sk--name { width: 60%; max-width: 180px; height: 20px; }
-.strip-name { display: block; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-row > :has(> .strip-name) { min-width: 0; }
+.pm-row > :has(> .strip-name) + * { flex-shrink: 0; }
+.strip-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk--row { width: 92px; }
 .sk--tag { width: 74px; }
 .sk--pill { height: 22px; border-radius: var(--radius-pill); }

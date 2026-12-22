@@ -31,7 +31,7 @@ function CheckList({ items }: { items: ActivityItem[] }) {
 /** `short` is for narrow places, where only the verdict itself fits. */
 export function Outcome({ item, short }: { item: ActivityItem; short?: boolean }) {
   if (item.type === "check") return item.level ? <VerdictPill verdict={item.level} short={short || item.level === "NONE"} /> : null;
-  if (short) return <Pill tone={item.decision === "OK" ? "verified" : item.decision === "BLOCK" ? "mismatch" : "unverified"}>{item.txHash ? "Signed" : item.decision === "OK" ? "All verified" : "Stopped"}</Pill>;
+  if (short) return <Pill tone={item.decision === "OK" ? "verified" : item.decision === "BLOCK" ? "mismatch" : "unverified"}>{item.txHash ? "Signed" : item.decision === "OK" ? "All verified" : "Flagged"}</Pill>;
   // "Signed" is only true once a transaction hash came back.
   if (item.decision === "OK") return item.txHash ? <VerdictPill guard="allow" /> : <Pill tone="verified">All verified</Pill>;
   if (item.decision === "BLOCK") return <VerdictPill verdict="MISMATCH" />;
