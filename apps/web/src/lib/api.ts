@@ -6,6 +6,7 @@ import {
   GuardSubmittedResponse,
   HealthResponse,
   LookupResponse,
+  StatsResponse,
   VerifyResponse,
   WasmResponse,
   type ActivityItem,
@@ -13,6 +14,7 @@ import {
   type DemoConfig,
   type Health,
   type LookupResult,
+  type Stats,
   type WasmDetail,
 } from "@proofmark/shared";
 import type { z } from "zod";
@@ -71,6 +73,9 @@ export const api = {
   },
   async verifyContract(network: string, id: string) {
     return (await request(`/v1/contracts/${network}/${encodeURIComponent(id)}/verify`, VerifyResponse, { method: "POST" })).data;
+  },
+  async getStats(): Promise<Stats> {
+    return (await request("/v1/stats", StatsResponse)).data;
   },
   async getActivity(limit = 10): Promise<ActivityItem[]> {
     return (await request(`/v1/activity?limit=${limit}`, ActivityResponse)).data.items;
