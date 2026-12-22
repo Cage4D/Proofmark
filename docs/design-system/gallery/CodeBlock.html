@@ -2,7 +2,7 @@
 <!-- @dsCard group="Product" height=230 subtitle="Code box with a title bar" -->
 <div class="pm-root" style="padding:28px"><div class="pm-box"><div class="pm-box__top"><b>Add the check to your app</b><span class="pm-mono" style="font-size:12px">@proofmark/guard</span></div>
 <pre><span class="pm-code-c">// before you ask the wallet to sign</span>
-<span class="pm-code-k">import</span> { checkTransaction } <span class="pm-code-k">from</span> <span class="pm-code-s">'@proofmark/guard'</span>
-<span class="pm-code-k">const</span> result = <span class="pm-code-k">await</span> checkTransaction(tx, { network: <span class="pm-code-s">'testnet'</span> })
-<span class="pm-code-k">if</span> (result.decision === <span class="pm-code-s">'stop'</span>) showGuard(result.contracts)</pre></div></div>
+<span class="pm-code-k">import</span> { inspectTransaction } <span class="pm-code-k">from</span> <span class="pm-code-s">'@proofmark/guard'</span>
+<span class="pm-code-k">const</span> result = <span class="pm-code-k">await</span> inspectTransaction(xdr, { network: <span class="pm-code-s">'testnet'</span>, apiBase: PROOFMARK_API })
+<span class="pm-code-k">if</span> (result.decision !== <span class="pm-code-s">'OK'</span>) showGuard(result.contracts)</pre></div></div>
 </body></html>
