@@ -21,7 +21,7 @@ Plain words for a person about to sign. Every verdict is one label plus one sent
 - Never use "bytecode", "attestation", "DSSE", "in-toto", "provenance", "footprint" or SEP numbers in primary UI. SEP numbers are fine on `/how` and in the footer.
 - Never "secure" as a promise, never "trustless".
 - Sample figures are labelled "Sample figures". No invented logos, testimonials or user counts.
-- Demo names: user Tobi, app Orbit Vault, Registry names `orbit-vault` and `orbit-token`, the copycat "Orbit Vault (copycat, for the demo)".
+- Demo names: user Tobi, app Orbit Vault, contract name `orbit-vault`, the copycat "Orbit Vault (copycat, for the demo)".
 
 ## Colour
 
