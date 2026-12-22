@@ -1,6 +1,6 @@
 # Proofmark
 
-**Know what you're signing.** Before you sign a Stellar transaction, Proofmark tells you whether each contract it touches runs the code its authors published.
+**Catch the fake contract before it takes a cut.** Before you sign a Stellar transaction, Proofmark tells you whether each contract it touches runs the code its authors published.
 
 Two vaults on testnet ask for the same 10 USDC deposit. One of them quietly keeps 1%. In a wallet they look alike. Proofmark tells them apart, because only one can prove where its code came from.
 
