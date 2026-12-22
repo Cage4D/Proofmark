@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { DemoConfig } from "@proofmark/shared";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { GuardModal } from "@/components/GuardDialog";
 import { Message } from "@/components/Message";
 import { notify } from "@/components/Toast";
@@ -161,7 +161,11 @@ export default function DemoPage() {
         <h1>Try the before-you-sign check</h1>
         <p>Start with the copycat. Press Deposit and Proofmark checks the transaction before anything is signed.</p>
       </div>
-      {config.data ? <Demo config={config.data} /> : config.isError ? (
+      {config.data ? (config.data.tokenIssuer && config.data.contracts.real.contractId && config.data.contracts.copycat.contractId ? <Demo config={config.data} /> : (
+        <Message level="h2" title="The demo isn't set up on this server." action={<ButtonLink variant="primary" href="/search">Search for a contract</ButtonLink>}>
+          It needs a testnet key that can send Demo USDC. The README says how to add one. Everything else works without it.
+        </Message>
+      )) : config.isError ? (
         <Message level="h2" title="The demo didn't load." action={<Button variant="primary" onClick={() => config.refetch()}>Retry</Button>}>
           We couldn&apos;t reach Proofmark. Try again in a minute.
         </Message>
