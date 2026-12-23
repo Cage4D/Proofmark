@@ -35,6 +35,7 @@ We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15
 As of 23 Dec 2026:
 
 - **GitHub token:** the hosted API needs a `GITHUB_TOKEN` with access to `Cage4D/Proofmark` to check SEP-55 attestations and dispatch rebuilds. With an expired token those checks show `ERROR` ("Couldn't finish"); the verdict is kept, because a check that can't finish never changes a verdict.
+- **Blend and Reflector show "Not verified" on the live site, but they have GitHub build records.** The hosted database stored their metadata before our parser read every metadata section, and it doesn't read it again. A fresh local copy shows all three (Blend pool factory, Blend backstop, Reflector) as **Verified: built by GitHub**.
 - **Hosted API on free tier:** the service sleeps after 15 minutes idle, so the first request after a quiet spell takes a few seconds.
 
 ## What works now
@@ -58,7 +59,9 @@ As of 23 Dec 2026:
 - **`@proofmark/guard` is not on npm.** It is a package in this repo.
 - **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
-## How to run (local)
+## How to run
+
+The quickest way is the [live demo](https://proofmark-puce.vercel.app/demo). [AGENTS.md](AGENTS.md) has the same steps in short form, plus what a local copy will and won't show.
 
 ### Prerequisites
 
@@ -74,7 +77,16 @@ cp apps/api/.env.example apps/api/.env
 
 Key vars (no secrets committed): `DATABASE_URL`, `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`, `HORIZON_URL`, `DEMO_ISSUER_SECRET`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID`, `DEMO_TOKEN_ID`, `GITHUB_TOKEN`, `REBUILD_REPO`, `REBUILD_CALLBACK_SECRET`, `VERDICTS_CONTRACT_ID`, `VERIFIER_SECRET`.
 
-Copy the four public contract IDs from [Testnet IDs](#testnet-ids--tx-hashes) into `VERDICTS_CONTRACT_ID`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID` and `DEMO_TOKEN_ID`, so that searching for `orbit-vault` by name works.
+Then add our public testnet contract IDs, so that searching for `orbit-vault` by name works:
+
+```sh
+cat >> apps/api/.env <<'EOF'
+VERDICTS_CONTRACT_ID=CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC
+DEMO_VAULT_ID=CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN
+DEMO_COPYCAT_ID=CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV
+DEMO_TOKEN_ID=CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX
+EOF
+```
 
 **With no secrets filled in**, the API and web app start, and search, contract pages and verdicts work against real testnet data. The `/demo` deposit does not: it needs a testnet key that can send Demo USDC, and we don't publish ours. To run it locally, deploy your own copies with `pnpm contracts:deploy` (it needs `STELLAR_SOURCE_SECRET` and `DEMO_ISSUER_ADDRESS` in a root `.env.local`, and the contracts built to Wasm), then put the IDs it writes and your testnet `DEMO_ISSUER_SECRET` in `apps/api/.env`.
 
