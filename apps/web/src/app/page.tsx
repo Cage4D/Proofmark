@@ -52,7 +52,7 @@ export default function Home() {
       <section className="wrap checks" id="checks">
         <div>
           <h2 className="pm-heading">Checks on Stellar, as they happen.</h2>
-          <p>Every lookup and every Guard decision shows up here, with a link to the transaction.</p>
+          <p>Recent lookups and Guard decisions show up here, with a link to the transaction when one was signed.</p>
           <FocusSearchButton />
         </div>
         <LiveChecks />
@@ -61,7 +61,7 @@ export default function Home() {
       <section className="pm-ice deep">
         <div className="wrap">
           <h2 className="pm-heading">
-            How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes the result to Stellar.</em>
+            How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes testnet results to Stellar.</em>
           </h2>
           <DeepDive />
         </div>

@@ -126,7 +126,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
 
       <div className="wrap proof-body">
         {!contract.isBuiltIn && <ProofDetails wasm={wasm} checks={checks} />}
-        <OnChainRecord txHash={wasm?.onchainTxHash} />
+        <OnChainRecord txHash={wasm?.onchainTxHash} codeHash={wasm?.hash} />
         {!contract.isBuiltIn && (
           <BadgeSnippet
             verdict={state}

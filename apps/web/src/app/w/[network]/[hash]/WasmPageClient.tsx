@@ -60,7 +60,7 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
             ? <ContractList title="Contracts using this code" contracts={data.contracts} />
             : <p className="pm-empty">We haven&apos;t seen a contract running this code yet.</p>}
           <ProofDetails wasm={data.wasm} checks={data.checks} />
-          <OnChainRecord txHash={data.wasm.onchainTxHash} />
+          <OnChainRecord txHash={data.wasm.onchainTxHash} codeHash={data.wasm.hash} />
         </div>
       )}
     </main>

@@ -8,7 +8,9 @@ import { ExternalLink } from "./ExternalLink";
 import { Pill } from "./VerdictPill";
 import { shortHash, shortId } from "@/lib/format";
 import { VERDICT_CONTRACT_ID, contractUrl, repoUrl, txUrl } from "@/lib/links";
+import { useVerdictRecord } from "@/lib/queries";
 import { PROOFS, findProof, isRunning, proofDetails, type ProofMethod } from "@/lib/proof";
+import { VERDICTS } from "@/lib/verdict";
 
 const METHODS: ProofMethod[] = ["SEP58_REBUILD", "SEP55_ATTESTATION"];
 
@@ -88,13 +90,16 @@ export function ProofDetails({ wasm, checks }: { wasm: WasmInfo | null; checks: 
   );
 }
 
-export function OnChainRecord({ txHash }: { txHash?: string | null }) {
+/** The transaction comes from our API. The current record is read from Stellar, because a later write can replace it. */
+export function OnChainRecord({ txHash, codeHash }: { txHash?: string | null; codeHash?: string }) {
+  const { data: current } = useVerdictRecord(codeHash ?? "", !!txHash && !!codeHash);
   if (!txHash) return null;
   return (
     <section className="onchain">
       <div>
         <h2>Recorded on Stellar testnet</h2>
         {VERDICT_CONTRACT_ID && <p>Verdict contract <span className="mono"><ExternalLink href={contractUrl(VERDICT_CONTRACT_ID)}>{shortId(VERDICT_CONTRACT_ID)}</ExternalLink></span></p>}
+        {current && <p>The contract now says: {VERDICTS[current].full}</p>}
       </div>
       <span className="mono"><ExternalLink href={txUrl(txHash)} label="View transaction on Stellar Expert">{shortId(txHash)} ↗</ExternalLink></span>
     </section>

@@ -42,7 +42,7 @@ export function DeepDive() {
       <div className="dive">
         <DeepDiveNav items={PANELS} label="How a verdict is made" />
         <div className="dive-panels">
-          <Panel id="rebuilt" title="Rebuilt from source." text="We build the contract again from its repo and commit, then compare the result with the code on Stellar.">
+          <Panel id="rebuilt" title="Rebuilt from source." text="We build the contract again from its published source, then compare the result with the code on Stellar.">
             <RebuildReplay
               title={`rebuild: ${ORBIT_VAULT.name}`}
               steps={["fetch and hash-check source.tar.gz", `use build image ${ORBIT_VAULT.buildImage}`, "stellar contract build --locked"]}
@@ -53,7 +53,7 @@ export function DeepDive() {
             <p className="dive-sample">Real values from our demo vault on testnet, here and in the next two panels.</p>
           </Panel>
 
-          <Panel id="github" title="Built by GitHub." text="GitHub signs a record saying this exact code came from this repo and commit. We check that the record names this exact code.">
+          <Panel id="github" title="Built by GitHub." text="GitHub signs a record saying this exact code came from this repo and commit. We check that the record names this exact code. We don't check the signature itself yet.">
             <div className="pm-board record">
               <div className="record-doc">
                 <p className="record-top"><i aria-hidden="true" />GitHub build record <span className="record-ok">Signed record found</span></p>
@@ -72,7 +72,7 @@ export function DeepDive() {
             </div>
           </Panel>
 
-          <Panel id="recorded" title="Recorded on Stellar." text="Every verdict is written to a public contract, so a wallet can read it without asking us.">
+          <Panel id="recorded" title="Recorded on Stellar." text="Testnet verdicts are written to a public contract, so a wallet can read them without asking us.">
             <div className="pm-board">
               <ol className="chain">
                 <ChainStep label="Contract" lines={[ORBIT_VAULT.name, ORBIT_VAULT.contractShort]} />

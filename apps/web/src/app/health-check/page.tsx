@@ -18,7 +18,7 @@ export default function StatusPage() {
         </Message>
       ) : (
         <Message title="Status" action={<StatusLine ok={health.data.ok} />}>
-          {health.data.ok ? "Lookups, checks and the Guard are working." : "Lookups work, but new checks may take longer than usual."}
+          {health.data.ok ? "The Proofmark API is answering. Each contract page shows how its own checks ended." : "Lookups work, but new checks may take longer than usual."}
         </Message>
       )}
     </main>

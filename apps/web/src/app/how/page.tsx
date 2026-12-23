@@ -48,7 +48,7 @@ export default function HowPage() {
     <main className="pm-ice how">
       <div className="wrap">
         <h1 className="pm-heading">
-          How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes the result to Stellar.</em>
+          How a verdict is made. <em>Proofmark doesn&apos;t ask you to trust it. It shows its work and writes testnet results to Stellar.</em>
         </h1>
         <DeepDive />
 

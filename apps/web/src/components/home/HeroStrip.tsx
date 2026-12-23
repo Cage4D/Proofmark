@@ -39,7 +39,7 @@ export function HeroStrip() {
         <pre className="still-code">[![Proofmark](…/v1/badge/testnet/CD7M…NJYN.svg)](…/c/testnet/CD7M…NJYN)</pre>
         <div className="still-copy"><ButtonStill small>Copy</ButtonStill></div>
       </ProductCard>
-      <ProductCard title="Code fingerprints." text="See every contract running the same code." href="/search">
+      <ProductCard title="Code fingerprints." text="See which contracts we've checked run the same code." href="/search">
         <p className="still-hash">{ORBIT_VAULT.codeShort}</p>
         <UiRow mono label={ORBIT_VAULT.contractShort}><span>{ORBIT_VAULT.name}</span></UiRow>
       </ProductCard>

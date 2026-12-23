@@ -12,7 +12,7 @@ const SEP = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem";
 export function StatusLine({ ok, offline }: { ok?: boolean; offline?: boolean }) {
   return (
     <span className={`pm-net${ok ? "" : " net-quiet"}`} role="status">
-      {offline ? "Checks are offline right now" : ok === undefined ? "Reading status…" : ok ? "All checks running on Stellar testnet" : "Some checks are delayed"}
+      {offline ? "Checks are offline right now" : ok === undefined ? "Reading status…" : ok ? "Proofmark API is online" : "Some checks are delayed"}
     </span>
   );
 }
