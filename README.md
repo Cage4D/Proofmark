@@ -130,7 +130,8 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 - Verdict record tx (`orbit-vault`, `ATTESTED`, intermediate — superseded): `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89`
 - Verdict record tx (`orbit-vault`, `MATCHED`, current): `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`
 - Verdict record tx (mismatch fixture, `MISMATCH`): `a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4`
-- Real deposit tx: `6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd` (successful, on the *previous* vault contract `CCVEP…D7`, 10 USDC, 2026-12-20T20:56:56Z, signed in `/demo` with a throwaway account; guard inspection `cmxwbttmj000xmf2qv5pxj5pw`)
+- Real deposit tx: `f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0` (successful, on the current vault contract `CD7MG…NJYN`, 10 USDC, ledger 6406329, 2026-12-23T19:48:23Z, signed on the live [/demo](https://proofmark-puce.vercel.app/demo) with a throwaway account after the Guard returned `OK`)
+- Earlier deposit tx: `6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd` (successful, on the *previous* vault contract `CCVEP…D7`, 10 USDC, 2026-12-20T20:56:56Z, signed in `/demo` with a throwaway account; guard inspection `cmxwbttmj000xmf2qv5pxj5pw`)
 - Copycat deposit attempt tx: none — the Guard returned `WARN` ("Orbit Vault (copycat, for the demo) isn't verified") and **Don't sign** was clicked, so nothing was signed or submitted. Guard inspection `cmxwbs519000mmf2qq8jy7vk2`.
 - Previous `orbit-vault` deployment (kept on testnet, no build metadata, verdict `NONE`): contract `CCVEPGCJBJMZU3M5G564PYKGD5IURF4G4PHEDVHZF6L6XJCHS6OR23D7`, wasm `4991e12f…e3add9`. Its verdict record tx: `e766919572dd96ce7c141d454c2786e935e1c1f91d78ab497328937926ceb320`.
 
