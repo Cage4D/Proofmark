@@ -51,7 +51,7 @@ describe("RebuildPollerService", () => {
         return new Response(JSON.stringify({ artifacts: [{ id: 7, name: "rebuild-result", expired: false, archive_download_url: "https://api.github.com/artifact/7" }] }), { status: 200 });
       }
       if (url === "https://api.github.com/artifact/7") {
-        return new Response(zip, { status: 200 });
+        return new Response(new Uint8Array(zip), { status: 200 });
       }
       return new Response(null, { status: 404 });
     });
