@@ -100,8 +100,12 @@ export class VerificationService {
     return this.resolver.resolveForGuard(network, contractId, known);
   }
 
-  async handleRebuildCallback(payload: RebuildCallbackRequest, signature?: string | null) {
-    this.rebuildDispatcher.verifyCallbackSignature(payload, signature);
+  async handleRebuildCallback(
+    payload: RebuildCallbackRequest,
+    signature?: string | null,
+    options?: { trusted?: boolean },
+  ) {
+    if (!options?.trusted) this.rebuildDispatcher.verifyCallbackSignature(payload, signature);
 
     const check = await this.prisma.checkRun.findUnique({ where: { id: payload.checkId } });
     if (!check) throw new ApiError(404, "NOT_FOUND", "Check not found.");
@@ -140,6 +144,22 @@ export class VerificationService {
       }
       await this.verdictStore.refreshVerdict(check.network as Network, null, check.wasmHash);
     }
+    return { ok: true };
+  }
+
+  async handleRebuildError(checkId: string, message: string) {
+    const check = await this.prisma.checkRun.findUnique({ where: { id: checkId } });
+    if (!check) throw new ApiError(404, "NOT_FOUND", "Check not found.");
+    if (check.status === "PASSED" || check.status === "FAILED") return { ok: true };
+    await this.prisma.checkRun.update({
+      where: { id: check.id },
+      data: {
+        status: "ERROR",
+        summary: "We couldn't finish the rebuild. Try again.",
+        error: message.slice(0, 1000),
+        finishedAt: new Date(),
+      },
+    });
     return { ok: true };
   }
 

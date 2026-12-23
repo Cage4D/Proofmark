@@ -180,7 +180,7 @@ scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish 
 
 - **API and Postgres (Render):** create a Blueprint from `render.yaml`. Set `PUBLIC_API_URL` to the service's own `https://` address. In production the API refuses to start with a localhost address, because that URL is written into every on-chain verdict.
 - **Web (Vercel):** set `NEXT_PUBLIC_API_BASE_URL` to the API's address, not the site's own, then redeploy.
-- **Rebuild results (GitHub):** set the repo variable `REBUILD_CALLBACK_URL` to `<api>/v1/internal/rebuild-callback` and the secret `REBUILD_CALLBACK_SECRET` to the same value as the API.
+- **Rebuild results (GitHub):** set the repo variable `REBUILD_CALLBACK_URL` to `<api>/v1/internal/rebuild-callback` and the secret `REBUILD_CALLBACK_SECRET` to the same value as the API. When `REBUILD_CALLBACK_URL` is not set, the API polls the workflow run and applies the uploaded `rebuild-result` artifact (`result.json`) itself every 60 s. `REBUILD_POLL_INTERVAL_MS` overrides the interval.
 - **Expiry:** Soroban storage lapses about 7 days after each deploy or verdict. Run `pnpm contracts:extend` to push it to about 60 days.
 
 ## Notes
