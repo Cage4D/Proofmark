@@ -143,6 +143,19 @@ describe("VerificationService.verifyContract", () => {
     expect(prisma.checkRun.create).not.toHaveBeenCalled();
   });
 
+  it("re-reads Wasm metadata from Stellar on Check again", async () => {
+    const { prisma, stellar, service } = createMocks({
+      wasmRow: { hash: WASM, sourceRepo: null, gitCommit: null, build: null, attestation: null },
+      existingVerdict: { id: "v1", level: "NONE", reason: "No build proof found for this code.", checkedAt: new Date(), onchainTxHash: null },
+    });
+
+    await service.verifyContract("testnet", CONTRACT);
+    expect(stellar.getWasmBytes).toHaveBeenCalledWith("testnet", WASM);
+    expect(prisma.wasm.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { hash: WASM }, update: expect.objectContaining({ network: "testnet" }) }),
+    );
+  });
+
   it("stores a BUILT_IN verdict when the contract has no wasmHash", async () => {
     const { prisma, stellar, service } = createMocks({
       contractRow: { network: "testnet", contractId: CONTRACT, wasmHash: null, isBuiltIn: true, displayName: "demo-usdc", registry: null },

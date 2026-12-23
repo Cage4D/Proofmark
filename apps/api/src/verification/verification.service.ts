@@ -62,6 +62,10 @@ export class VerificationService {
       return { status: "complete" as const, contract: toContractInfo(contract), verdict };
     }
 
+    // "Check again" re-reads metadata from Stellar so cached rows missing fields
+    // (e.g. sourceRepo stored before all metadata sections were parsed) are refreshed.
+    await this.resolver.refreshWasmMeta(network, contract.wasmHash);
+
     const active = await this.checkRunner.findActiveCheck(network, contract.wasmHash);
     if (active) {
       const verdict = await this.verdictStore.currentVerdict(network, contract.contractId, contract.wasmHash);

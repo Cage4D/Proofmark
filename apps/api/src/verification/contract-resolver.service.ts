@@ -50,11 +50,20 @@ export class ContractResolverService {
     const existing = await this.prisma.wasm.findUnique({ where: { hash: wasmHash } });
     if (existing) return existing;
 
+    await this.refreshWasmMeta(network, wasmHash);
+    await this.checkRunner.runChecks(network, null, wasmHash, { forceRebuild: false });
+    return this.prisma.wasm.findUniqueOrThrow({ where: { hash: wasmHash } });
+  }
+
+  // Re-reads the on-chain Wasm's metadata and overwrites the cached row. Used by
+  // "Check again" so rows stored before the parser read every metadata section
+  // pick up fields (like source_repo) without a fresh database.
+  async refreshWasmMeta(network: Network, wasmHash: string) {
     const bytes = await this.stellar.getWasmBytes(network, wasmHash);
     const entries = parseMetaEntriesFromWasm(bytes);
     const meta = parseContractMeta(entries);
     const buildJson = toNullableInputJson(meta.sep58);
-    await this.prisma.wasm.upsert({
+    return this.prisma.wasm.upsert({
       where: { hash: wasmHash },
       update: {
         network,
@@ -74,9 +83,6 @@ export class ContractResolverService {
         build: buildJson,
       },
     });
-
-    await this.checkRunner.runChecks(network, null, wasmHash, { forceRebuild: false });
-    return this.prisma.wasm.findUniqueOrThrow({ where: { hash: wasmHash } });
   }
 
   async resolveForGuard(
