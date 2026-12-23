@@ -1,8 +1,7 @@
-# Render blueprint for the Proofmark API and its database.
+# Render blueprint for the Proofmark API.
+# Render allows one active free Postgres per workspace, so DATABASE_URL points at the
+# shared Render Postgres database `proofmark` instead of a second blueprint database.
 # Render asks for every `sync: false` value when the blueprint is created. Testnet keys only.
-databases:
-  - name: proofmark-db
-    plan: free
 
 services:
   - type: web
@@ -17,8 +16,7 @@ services:
       - { key: NODE_VERSION, value: 22.12.0 }
       - { key: NODE_ENV, value: production }
       - { key: TRUST_PROXY, value: "1" }
-      - key: DATABASE_URL
-        fromDatabase: { name: proofmark-db, property: connectionString }
+      - { key: DATABASE_URL, sync: false }
       - { key: CORS_ORIGIN, value: "https://proofmark-puce.vercel.app" }
       - { key: PUBLIC_WEB_URL, value: "https://proofmark-puce.vercel.app" }
       # This service's own https://….onrender.com address. It is written into on-chain verdicts.
