@@ -19,7 +19,7 @@ Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs re
 - [x] Guard panel before sign: lists touched contracts, decision (OK/WARN/BLOCK), safe default.
 - [x] Demo deposit flow: build tx, inspect, sign/submit, tx hash link, submitted callback.
 - [x] Golden path run against a local API and real testnet contracts (2026-12-22, separate test deployment).
-- [ ] Golden path confirmed on the hosted API with the contracts in the README. Needs the API online.
+- [x] Golden path confirmed on the hosted API with the contracts in the README (2026-12-23).
 
 ## Frontend P0 (FRONTEND_SPEC.md)
 - [x] Next.js app scaffold, shared types, TanStack Query, GSAP + Lenis setup.
@@ -36,7 +36,7 @@ Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs re
 - [x] `/docs`, `/how`, `/w/[network]/[hash]`.
 - [x] Reset account on `/demo`.
 - [x] Optional real-wallet signing via Stellar Wallets Kit (toggle).
-- [ ] Mainnet read-only lookups UI toggle (cut/optional).
+- [x] Mainnet read-only lookups from search (contract IDs and code fingerprints).
 
 ## Backend P0 (BACKEND_SPEC.md / openapi)
 - [x] NestJS app scaffold (`apps/api`), config/env validation, Prisma schema, docker-compose Postgres.
@@ -74,12 +74,13 @@ Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs re
 
 ## Quality / tests / ops
 - [x] API unit tests for verdict/meta/hash/guard logic (vitest).
-- [x] API tests run: 85 pass (`pnpm test` also runs cargo tests).
+- [x] API tests run: 89 pass (`pnpm test` also runs cargo tests).
 - [x] Contract Rust tests run: verdicts 6, orbit-vault 2, copycat 1 — all pass.
 - [x] CI green on `fix/submission-readiness` (2026-12-22).
 - [x] `pnpm run setup` path validated locally (install, Postgres, shared build, Prisma push, real seed).
 - [x] Web app deployed (Vercel).
-- [ ] API hosted, and a real deposit hash on the current vault added to the README.
+- [x] API hosted, and a real deposit hash on the current vault added to the README.
+- [ ] `MATCHED` recorded on-chain again for `orbit-vault` (overwritten on 2026-12-23, see README "Known issues").
 
 ## Hackathon submission (HACKATHON.md)
 - [x] Public repo README: what it does, who for, how to run, unfinished/mocked.

@@ -1,6 +1,6 @@
 # Proofmark — handoff
 
-State as of 2026-12-20. Everything below was run and verified against Stellar **testnet** unless marked "not verified".
+State as of 2026-12-20. For what has changed since, including the on-chain `orbit-vault` record, read "Known issues" in `README.md`. Everything below was run and verified against Stellar **testnet** unless marked "not verified".
 
 ## What Proofmark does
 
