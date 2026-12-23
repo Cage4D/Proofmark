@@ -9,7 +9,7 @@ services:
     runtime: node
     plan: free
     # devDependencies are needed to build, and NODE_ENV=production would skip them.
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm --filter @proofmark/shared build && pnpm --filter @proofmark/api prisma:generate && pnpm --filter @proofmark/api build
+    buildCommand: npm install -g pnpm@10.32.1 && pnpm install --frozen-lockfile --prod=false && pnpm --filter @proofmark/shared build && pnpm --filter @proofmark/api prisma:generate && pnpm --filter @proofmark/api build
     startCommand: pnpm --filter @proofmark/api prisma:push && pnpm --filter @proofmark/api start:prod
     healthCheckPath: /v1/health
     envVars:
