@@ -13,6 +13,6 @@ export const ORBIT_VAULT = {
   workflowRun: "50688281055",
   workflowRunUrl: `${GITHUB_REPO}/actions/runs/50688281055`,
   verdictContractShort: "CDF3…JVIC",
-  verdictTxShort: "tx bbcc…01cc",
-  verdictLedger: "Ledger 6,356,511",
+  verdictTxShort: "tx 5f3d…ea81",
+  verdictLedger: "Ledger 6,407,735",
 } as const;

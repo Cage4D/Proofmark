@@ -33,7 +33,7 @@ const NAV = [{ id: "Button", label: "Button" }, { id: "SearchBox", label: "Searc
 
 // Contracts and transactions are the real testnet ones in the README. Only the long-name rows are placeholders.
 const TX = {
-  verdict: "bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc",
+  verdict: "5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81",
   deposit: "6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd",
 };
 const placeholderId = (tail: string) => `C${"A".repeat(51)}${tail}`;
