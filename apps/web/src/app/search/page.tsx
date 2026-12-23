@@ -11,7 +11,7 @@ import { Message } from "@/components/Message";
 import { WaitNote } from "@/components/WaitNote";
 import { api, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
-import { INVALID_QUERY, parseQuery } from "@/lib/query";
+import { INVALID_QUERY, isRegistryName, parseQuery } from "@/lib/query";
 
 type Match = { contractId?: string; displayName?: string | null };
 
@@ -33,7 +33,7 @@ function Matches({ q, network, matches }: { q: string; network: string; matches:
 
 function Results({ q }: { q: string }) {
   const router = useRouter();
-  const lookup = useQuery({ queryKey: ["lookup", q], queryFn: () => api.lookup(q) });
+  const lookup = useQuery({ queryKey: ["lookup", q], queryFn: () => api.lookupAnywhere(q) });
   const { kind, network = "testnet", contractId, wasmHash, matches = [] } = lookup.data ?? {};
 
   // Exactly one answer: go straight to its page.
@@ -51,7 +51,7 @@ function Results({ q }: { q: string }) {
     const status = apiErrorStatus(lookup.error);
     if (status === 400) return <Message level="h2" title={INVALID_QUERY} />;
     return (
-      <Message level="h2" title={isUnreachable(lookup.error) ? "We couldn't reach Proofmark." : status === 503 ? "Stellar testnet isn't answering right now." : "We couldn't finish that lookup."} action={<Button onClick={() => lookup.refetch()}>Retry</Button>}>
+      <Message level="h2" title={isUnreachable(lookup.error) ? "We couldn't reach Proofmark." : status === 503 ? "Stellar isn't answering right now." : "We couldn't finish that lookup."} action={<Button onClick={() => lookup.refetch()}>Retry</Button>}>
         Try again in a minute.
       </Message>
     );
@@ -59,8 +59,8 @@ function Results({ q }: { q: string }) {
   if (kind === "invalid") return <Message level="h2" title={INVALID_QUERY} />;
   if (kind === "many" && matches.length) return <Matches q={q} network={network} matches={matches as Match[]} />;
   return (
-    <Message level="h2" title={`We couldn't find ${q} on testnet.`}>
-      Check the name or paste a contract ID (starts with C).
+    <Message level="h2" title={`We couldn't find ${q} on ${isRegistryName(q) ? "testnet" : "testnet or mainnet"}.`}>
+      {isRegistryName(q) ? "Check the name. For a mainnet contract, paste its contract ID (starts with C)." : "Check it was copied in full, or try a Registry name."}
     </Message>
   );
 }

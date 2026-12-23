@@ -51,7 +51,7 @@ export default function Home() {
 
       <section className="wrap checks" id="checks">
         <div>
-          <h2 className="pm-heading">Checks on Stellar testnet, as they happen.</h2>
+          <h2 className="pm-heading">Checks on Stellar, as they happen.</h2>
           <p>Every lookup and every Guard decision shows up here, with a link to the transaction.</p>
           <FocusSearchButton />
         </div>

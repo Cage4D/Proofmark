@@ -12,7 +12,7 @@ export function StripChecks() {
   // Same request as the full list, so the two always agree.
   const { data, isPending } = useActivity(10);
   return (
-    <ProductCard title="Recent checks." text="The latest lookups and Guard decisions on testnet." href="/#checks">
+    <ProductCard title="Recent checks." text="The latest lookups and Guard decisions." href="/#checks">
       {isPending && Array.from({ length: ROWS }, (_, i) => <UiRow key={i} label={<i className="sk sk--row" />}><i className="sk sk--tag" /></UiRow>)}
       {!isPending && !data && <p>Recent checks didn&apos;t load.</p>}
       {data?.length === 0 && <p>No checks yet.</p>}

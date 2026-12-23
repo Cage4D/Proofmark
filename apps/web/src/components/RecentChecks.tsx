@@ -49,7 +49,7 @@ function CheckRow({ item }: { item: ActivityItem }) {
       <time className="pm-li__t" dateTime={item.at} title={new Date(item.at).toLocaleString()}>{timeAgo(item.at)}</time>
       <span className="pm-li__n">
         {id ? <Link href={`/c/${item.network ?? "testnet"}/${id}`}>{name}</Link> : name}
-        <small>{detail}</small>
+        <small>{item.network === "mainnet" ? `mainnet, ${detail}` : detail}</small>
       </span>
       <span><Outcome item={item} /></span>
       {item.txHash

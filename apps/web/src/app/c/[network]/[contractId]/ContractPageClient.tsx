@@ -22,12 +22,12 @@ function registryNote(contract: ContractInfo) {
   return typeof name === "string" && name.startsWith("unverified/") ? "Name not reviewed by Registry" : null;
 }
 
-function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: () => void }) {
+function NotLoaded({ error, network, id, onRetry }: { error: Error; network: string; id: string; onRetry: () => void }) {
   const status = apiErrorStatus(error);
   const code = apiErrorCode(error);
   if (status === 404 || status === 400) {
     return (
-      <Message title={`We couldn't find ${shortId(id)} on testnet.`} action={<div className="message-search"><ContractSearch /></div>}>
+      <Message title={`We couldn't find ${shortId(id)} on ${network}.`} action={<div className="message-search"><ContractSearch /></div>}>
         Check the name or paste a contract ID (starts with C).
       </Message>
     );
@@ -35,7 +35,7 @@ function NotLoaded({ error, id, onRetry }: { error: Error; id: string; onRetry: 
   const reason = isUnreachable(error)
     ? "We couldn't reach Proofmark. Try again in a minute."
     : status === 503 || code === "RPC_DOWN"
-      ? "Stellar testnet isn't answering right now. Try again in a minute."
+      ? `Stellar ${network} isn't answering right now. Try again in a minute.`
       : "Something went wrong on our side. Try again in a minute.";
   return (
     <Message title="We couldn't load this contract." action={<Button variant="primary" onClick={onRetry}>Retry</Button>}>
@@ -89,7 +89,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
     );
   }
   if (contractQuery.isError && !contractQuery.data) {
-    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} id={contractId} onRetry={() => contractQuery.refetch()} /></main>;
+    return <main className="wrap message-page"><NotLoaded error={contractQuery.error} network={network} id={contractId} onRetry={() => contractQuery.refetch()} /></main>;
   }
 
   const { contract, wasm, verdict, checks, sharedWith } = contractQuery.data;

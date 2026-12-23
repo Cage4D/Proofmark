@@ -59,7 +59,7 @@ export function Nav() {
             </ul>
           </nav>
           <div className="pm-nav__right">
-            <span className="pm-net">Stellar testnet</span>
+            <span className="pm-net">Stellar {/^\/[cw]\/mainnet\//.test(pathname) ? "mainnet" : "testnet"}</span>
             {/* On the demo itself the white button belongs to the deposit. */}
             {pathname !== "/demo" && <ButtonLink href="/demo" variant="primary" small>Try the demo</ButtonLink>}
           </div>

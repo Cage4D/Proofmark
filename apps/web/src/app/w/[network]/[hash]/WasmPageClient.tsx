@@ -22,12 +22,12 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
     return (
       <main className="wrap message-page">
         {status === 404 || status === 400 ? (
-          <Message title="We couldn't find this code fingerprint on testnet." action={<div className="message-search"><ContractSearch /></div>}>
+          <Message title={`We couldn't find this code fingerprint on ${network}.`} action={<div className="message-search"><ContractSearch /></div>}>
             Check the fingerprint, or look up a contract instead.
           </Message>
         ) : (
           <Message title="We couldn't load this code fingerprint." action={<Button variant="primary" onClick={() => query.refetch()}>Retry</Button>}>
-            {isUnreachable(query.error) ? "We couldn't reach Proofmark. Try again in a minute." : status === 503 ? "Stellar testnet isn't answering right now. Try again in a minute." : "Something went wrong on our side. Try again in a minute."}
+            {isUnreachable(query.error) ? "We couldn't reach Proofmark. Try again in a minute." : status === 503 ? `Stellar ${network} isn't answering right now. Try again in a minute.` : "Something went wrong on our side. Try again in a minute."}
           </Message>
         )}
       </main>

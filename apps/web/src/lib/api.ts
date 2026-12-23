@@ -19,6 +19,7 @@ import {
 } from "@proofmark/shared";
 import type { z } from "zod";
 import { API_BASE } from "./links";
+import { isRegistryName } from "./query";
 import { isServerAwake, serverAnswered, serverUnreachable } from "./serverStatus";
 
 export class ApiError extends Error {
@@ -108,6 +109,21 @@ export const api = {
   },
   async lookup(q: string, network = "testnet"): Promise<LookupResult> {
     return (await request(`/v1/lookup?q=${encodeURIComponent(q)}&network=${network}`, LookupResponse)).data;
+  },
+  /** Testnet first, then mainnet. Names stay on testnet, the only Registry the API reads. */
+  async lookupAnywhere(q: string): Promise<LookupResult> {
+    const onTestnet = await api.lookup(q).catch((error: unknown) => {
+      if (apiErrorStatus(error) === 404) return null;
+      throw error;
+    });
+    // The API finds a fingerprint whichever network is asked, so go where a contract runs that code.
+    if (onTestnet?.kind === "wasm" && onTestnet.wasmHash) {
+      const usedOn = await Promise.all(["testnet", "mainnet"].map((network) =>
+        api.getWasm(network, onTestnet.wasmHash!).then((wasm) => wasm.contracts.length > 0, () => false)));
+      return !usedOn[0] && usedOn[1] ? { ...onTestnet, network: "mainnet" } : onTestnet;
+    }
+    if ((onTestnet && onTestnet.kind !== "not_found") || isRegistryName(q)) return onTestnet ?? { kind: "not_found", network: "testnet" };
+    return api.lookup(q, "mainnet");
   },
   async getContract(network: string, id: string): Promise<ContractDetail> {
     return (await request(`/v1/contracts/${network}/${encodeURIComponent(id)}`, ContractResponse)).data;
