@@ -1,3 +1,4 @@
+import { deflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../prisma/prisma.service";
 import { RebuildPollerService } from "./rebuild-poller.service";
@@ -21,6 +22,44 @@ function buildZip(name: string, content: string): Buffer {
   local.writeUInt16LE(nameBuf.length, 26);
   nameBuf.copy(local, 30);
   return Buffer.concat([local, data]);
+}
+
+/** Same zip shape GitHub's uploader produces: deflate + data descriptor, sizes 0 in the local header. */
+function buildStreamedZip(name: string, content: string): Buffer {
+  const raw = Buffer.from(content, "utf8");
+  const data = deflateRawSync(raw);
+  const nameBuf = Buffer.from(name, "utf8");
+  const header = Buffer.alloc(30 + nameBuf.length);
+  header.writeUInt32LE(0x04034b50, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(0x0808, 6); // bit 3 = data descriptor
+  header.writeUInt16LE(8, 8); // deflate
+  header.writeUInt32LE(0, 18);
+  header.writeUInt32LE(0, 22);
+  header.writeUInt16LE(nameBuf.length, 26);
+  nameBuf.copy(header, 30);
+  const descriptor = Buffer.alloc(16);
+  descriptor.writeUInt32LE(0x08074b50, 0);
+  descriptor.writeUInt32LE(data.length, 4);
+  descriptor.writeUInt32LE(raw.length, 8);
+  const cd = Buffer.alloc(46 + nameBuf.length);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(20, 4);
+  cd.writeUInt16LE(20, 6);
+  cd.writeUInt16LE(0x0808, 8);
+  cd.writeUInt16LE(8, 10);
+  cd.writeUInt32LE(data.length, 20);
+  cd.writeUInt32LE(raw.length, 24);
+  cd.writeUInt16LE(nameBuf.length, 28);
+  cd.writeUInt32LE(0, 42);
+  nameBuf.copy(cd, 46);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(header.length + data.length + descriptor.length, 16);
+  return Buffer.concat([header, data, descriptor, cd, eocd]);
 }
 
 type Run = { id: number; title: string; result: Record<string, unknown> };
@@ -61,7 +100,7 @@ function stubGitHub(runs: Run[]) {
       if (artifact) {
         const run = byId.get(Number(artifact[1]));
         if (!run) return new Response(null, { status: 404 });
-        return new Response(new Uint8Array(buildZip("result.json", JSON.stringify(run.result))), { status: 200 });
+        return new Response(new Uint8Array(buildStreamedZip("result.json", JSON.stringify(run.result))), { status: 200 });
       }
       return new Response(null, { status: 404 });
     }),
