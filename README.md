@@ -15,8 +15,6 @@ node scripts/check-chain.mjs
 
 No install, no keys, no Docker, and it doesn't call our API. It reads Stellar testnet directly and checks that `orbit-vault` runs the code we say, hashes that code again on your machine, and reads the verdicts recorded on-chain: one **Rebuilt and matched**, one **Does not match its source**. Needs Node 22.12 or newer.
 
-**Known failure, 23 Dec 2026:** the `orbit-vault` verdict check fails right now. See [Known issues](#known-issues).
-
 To rebuild the source yourself and compare, with Docker: `pnpm install && pnpm rebuild:verify -- --wasm-hash e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`
 
 ## How it works
@@ -36,8 +34,8 @@ We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15
 
 As of 23 Dec 2026:
 
-- **The on-chain record for `orbit-vault` says "No proof".** `MATCHED` was recorded on 20 Dec (tx `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`). On 23 Dec our hosted API recorded level 0 over it, twice (latest tx `8919266bb2ec5d92d8b6085c7ae0d7c6a13b33e1585e8e53a469ec421b3d6780`). The code, source archive and rebuild runs haven't changed, and you can repeat the rebuild yourself. The record needs to be written again.
-- **"Rebuilt from source" and "Built by GitHub" show "Couldn't finish" on the live site.** GitHub rejects the hosted API's token. The verdict shown is the one from the rebuild on 20 Dec, kept because a check that can't finish never changes a verdict.
+- **GitHub token:** the hosted API needs a `GITHUB_TOKEN` with access to `Cage4D/Proofmark` to check SEP-55 attestations and dispatch rebuilds. With an expired token those checks show `ERROR` ("Couldn't finish"); the verdict is kept, because a check that can't finish never changes a verdict.
+- **Hosted API on free tier:** the service sleeps after 15 minutes idle, so the first request after a quiet spell takes a few seconds.
 
 ## What works now
 
@@ -58,7 +56,7 @@ As of 23 Dec 2026:
 - **SEP-55 signature check:** the payload checks (subject digest, repo, commit) run against the live GitHub attestation. The optional Sigstore bundle signature check needs the `sigstore` package, which is not installed here, so the API reports `signatureVerified: "skipped"`. SEP-55 itself only checks the payload.
 - **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids--tx-hashes). The Guard hasn't been tested on mainnet transactions.
 - **`@proofmark/guard` is not on npm.** It is a package in this repo.
-- **GitHub rebuild callbacks in this repo:** `rebuild.yml` can post signed callbacks when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are configured on the repo. Our GitHub account can push and dispatch workflows but cannot edit repo secrets/variables, so the live `orbit-vault` callback was delivered by `pnpm worker:rebuild` locally (same HMAC secret, same endpoint) and the GitHub-run result for the mismatch fixture was relayed from the workflow's `result.json` artifact to the same endpoint. With repo secrets configured, the workflow posts it directly.
+- **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
 ## How to run (local)
 
@@ -142,8 +140,10 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 - `orbit-vault-copycat` contract: `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` (wasm `2839a055…147b80`)
 - Demo USDC SAC: `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX`
 - Verifier allowlist tx (`add_verifier`): `2233fae3173aa5c9910d9184dca9925ba81a518db9644bb377fbedad0b61971f`
+- Verdict record tx (`orbit-vault`, `MATCHED`, current: `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`, recorded 23 Dec 2026 by the hosted API after the rebuild poller applied the GitHub run result)
 - Verdict record tx (`orbit-vault`, `ATTESTED`, intermediate — superseded): `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89`
-- Verdict record tx (`orbit-vault`, `MATCHED`, 20 Dec, later overwritten: see [Known issues](#known-issues)): `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`
+- Verdict record tx (`orbit-vault`, `MATCHED`, 20 Dec, superseded by the 23 Dec record): `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`
+- Verdict record tx (`orbit-vault`, `NONE`, 23 Dec, overwritten later the same day by the current `MATCHED` record): `8919266bb2ec5d92d8b6085c7ae0d7c6a13b33e1585e8e53a469ec421b3d6780`
 - Verdict record tx (mismatch fixture, `MISMATCH`): `a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4`
 - Real deposit tx: `f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0` (successful, on the current vault contract `CD7MG…NJYN`, 10 USDC, ledger 6406329, 2026-12-23T19:48:23Z, signed on the live [/demo](https://proofmark-puce.vercel.app/demo) with a throwaway account after the Guard returned `OK`)
 - Earlier deposit tx: `6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd` (successful, on the *previous* vault contract `CCVEP…D7`, 10 USDC, 2026-12-20T20:56:56Z, signed in `/demo` with a throwaway account)
@@ -166,9 +166,11 @@ The contract, its code and every transaction below are on Stellar testnet. Compa
   1. `release-orbit-vault.yml` run `50688281055` (GitHub runner, pinned image).
   2. Local Docker rebuild via `pnpm worker:rebuild --check cmxwf56dt0006mff1eapd908n` (callback accepted over the signed endpoint).
   3. GitHub `rebuild.yml` run [50690643191](https://github.com/Cage4D/Proofmark/actions/runs/50690643191) (`rebuild-result` artifact: `PASSED`, original = rebuilt).
+  4. GitHub `rebuild.yml` run [51442085605](https://github.com/Cage4D/Proofmark/actions/runs/51442085605) on 23 Dec 2026 (`check=cmy0n8ltl0009iv3gkiw042bk`, `wasm=e866b142…e384f6`), dispatched by the hosted API and applied by its rebuild poller (`PASSED`, original = rebuilt). This run produced the current on-chain `MATCHED` record below.
 - **Verdicts recorded on-chain in `proofmark-verdicts`:**
   - `ATTESTED` first, once the GitHub attestation was found: tx `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89` (ledger 6356426).
-  - `MATCHED` when the rebuild callback arrived: tx `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc` (ledger 6356511). `verdicts.get(e866b142…e384f6, verifier)` stored level 2 with this transaction, with evidence URI `http://127.0.0.1:4000/v1/wasm/testnet/e866b142…e384f6` (local API URL).
+  - `MATCHED` when the local rebuild callback arrived: tx `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc` (ledger 6356511). `verdicts.get(e866b142…e384f6, verifier)` stored level 2 with this transaction, with evidence URI `http://127.0.0.1:4000/v1/wasm/testnet/e866b142…e384f6` (local API URL).
+  - `MATCHED` recorded again by the hosted API on 23 Dec 2026 after the GitHub rebuild run above: tx `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`. This is the current record; its evidence URI is `https://proofmark-api-oahe.onrender.com/v1/wasm/testnet/e866b142…e384f6`.
 
 ### Demonstrating `MISMATCH`
 
