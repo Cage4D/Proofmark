@@ -421,7 +421,14 @@ async function main() {
     archivePath: args.archive,
     onLog: (line) => console.error(`[rebuild] ${line}`),
   });
-  const output = JSON.stringify(result, null, 2);
+  // The artifact carries the check id and the expected hash so a poller can
+  // match it to exactly one check instead of guessing from run order.
+  const artifactResult = {
+    ...result,
+    checkId: args["check-id"] ?? null,
+    wasmHash,
+  };
+  const output = JSON.stringify(artifactResult, null, 2);
   if (args.json) writeFileSync(args.json, output + "\n");
   console.log(output);
 

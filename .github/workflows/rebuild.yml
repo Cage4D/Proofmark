@@ -1,5 +1,8 @@
 name: SEP-58 rebuild
 
+# The check id and hash are in the run name so a poller can tell runs apart.
+run-name: "SEP-58 rebuild check=${{ inputs.checkId }} wasm=${{ inputs.wasmHash }}"
+
 # Dispatched by the API (`POST /v1/contracts/:network/:id/verify`) or by hand.
 # Fetches the live Wasm from Stellar RPC, reads its SEP-58 build metadata,
 # downloads the recorded source archive, rebuilds it in the pinned Stellar CLI
@@ -45,10 +48,11 @@ jobs:
             --wasm-hash "$WASM_HASH"
             --network "$NETWORK"
             --json "$GITHUB_WORKSPACE/result.json"
+            --check-id "$CHECK_ID"
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           )
           if [ -n "$CALLBACK_URL" ]; then
-            ARGS+=(--check-id "$CHECK_ID" --callback "$CALLBACK_URL")
+            ARGS+=(--callback "$CALLBACK_URL")
           fi
           pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts "${ARGS[@]}"
 

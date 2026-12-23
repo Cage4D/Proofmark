@@ -4,7 +4,9 @@ import { RebuildPollerService } from "./rebuild-poller.service";
 import type { RebuildDispatcherService } from "./rebuild-dispatcher.service";
 import type { VerificationService } from "./verification.service";
 
-const WASM = "e".repeat(64);
+const WASM_A = "a".repeat(64);
+const WASM_B = "b".repeat(64);
+const REBUILT_WRONG = "c".repeat(64);
 
 function buildZip(name: string, content: string): Buffer {
   const data = Buffer.from(content, "utf8");
@@ -21,53 +23,148 @@ function buildZip(name: string, content: string): Buffer {
   return Buffer.concat([local, data]);
 }
 
+type Run = { id: number; title: string; result: Record<string, unknown> };
+
+function stubGitHub(runs: Run[]) {
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/workflows/rebuild.yml/runs")) {
+        return new Response(
+          JSON.stringify({
+            workflow_runs: runs.map((r) => ({
+              id: r.id,
+              display_title: r.title,
+              status: "completed",
+              conclusion: "success",
+              event: "workflow_dispatch",
+              html_url: `https://github.com/run/${r.id}`,
+            })),
+          }),
+          { status: 200 },
+        );
+      }
+      const artifacts = /\/runs\/(\d+)\/artifacts/.exec(url);
+      if (artifacts) {
+        const run = byId.get(Number(artifacts[1]));
+        return new Response(
+          JSON.stringify({
+            artifacts: run
+              ? [{ id: run.id, name: "rebuild-result", expired: false, archive_download_url: `https://api.github.com/artifact/${run.id}` }]
+              : [],
+          }),
+          { status: 200 },
+        );
+      }
+      const artifact = /\/artifact\/(\d+)$/.exec(url);
+      if (artifact) {
+        const run = byId.get(Number(artifact[1]));
+        if (!run) return new Response(null, { status: 404 });
+        return new Response(new Uint8Array(buildZip("result.json", JSON.stringify(run.result))), { status: 200 });
+      }
+      return new Response(null, { status: 404 });
+    }),
+  );
+}
+
+function makeService(checks: Array<{ id: string; wasmHash: string }>) {
+  const prisma = {
+    checkRun: {
+      findMany: vi.fn().mockResolvedValue(
+        checks.map((c) => ({ id: c.id, method: "SEP58_REBUILD", status: "QUEUED", wasmHash: c.wasmHash })),
+      ),
+    },
+  } as unknown as PrismaService;
+  const verification = {
+    handleRebuildCallback: vi.fn().mockResolvedValue({ ok: true }),
+    handleRebuildError: vi.fn().mockResolvedValue({ ok: true }),
+  } as unknown as VerificationService;
+  const poller = new RebuildPollerService(prisma, verification, {} as RebuildDispatcherService);
+  return { poller, verification };
+}
+
 describe("RebuildPollerService", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("applies a completed workflow artifact to a queued check", async () => {
-    const prisma = {
-      checkRun: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: "chk_1", method: "SEP58_REBUILD", status: "QUEUED", wasmHash: WASM },
-        ]),
-        findUnique: vi.fn().mockResolvedValue({ id: "chk_1", status: "QUEUED", wasmHash: WASM }),
-        update: vi.fn().mockResolvedValue({}),
-      },
-    } as unknown as PrismaService;
-    const verification = {
-      handleRebuildCallback: vi.fn().mockResolvedValue({ ok: true }),
-      handleRebuildError: vi.fn().mockResolvedValue({ ok: true }),
-    } as unknown as VerificationService;
-    const dispatcher = {} as RebuildDispatcherService;
-
-    const zip = buildZip("result.json", JSON.stringify({ status: "PASSED", originalHash: WASM, rebuiltHash: WASM, image: "img", sourceSha256: "a".repeat(64), sourceUri: "https://example.com/src.tgz" }));
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.includes("/workflows/rebuild.yml/runs")) {
-        return new Response(JSON.stringify({ workflow_runs: [{ id: 42, status: "completed", conclusion: "success", event: "workflow_dispatch", html_url: "https://github.com/run/42" }] }), { status: 200 });
-      }
-      if (url.includes("/runs/42/artifacts")) {
-        return new Response(JSON.stringify({ artifacts: [{ id: 7, name: "rebuild-result", expired: false, archive_download_url: "https://api.github.com/artifact/7" }] }), { status: 200 });
-      }
-      if (url === "https://api.github.com/artifact/7") {
-        return new Response(new Uint8Array(zip), { status: 200 });
-      }
-      return new Response(null, { status: 404 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
+  it("applies each run only to the check and wasm it names", async () => {
     process.env.GITHUB_TOKEN = "t";
     process.env.REBUILD_REPO = "Cage4D/Proofmark";
     delete process.env.REBUILD_CALLBACK_URL;
 
-    const poller = new RebuildPollerService(prisma, verification, dispatcher);
+    stubGitHub([
+      // Newest run is a PASSED rebuild for the other contract (WASM_B).
+      {
+        id: 2,
+        title: `SEP-58 rebuild check=chk_b wasm=${WASM_B}`,
+        result: { checkId: "chk_b", wasmHash: WASM_B, status: "PASSED", originalHash: WASM_B, rebuiltHash: WASM_B },
+      },
+      {
+        id: 1,
+        title: `SEP-58 rebuild check=chk_a wasm=${WASM_A}`,
+        result: { checkId: "chk_a", wasmHash: WASM_A, status: "FAILED", originalHash: WASM_A, rebuiltHash: REBUILT_WRONG },
+      },
+    ]);
+
+    const { poller, verification } = makeService([
+      { id: "chk_a", wasmHash: WASM_A },
+      { id: "chk_b", wasmHash: WASM_B },
+    ]);
     await poller.tick();
 
+    expect(verification.handleRebuildCallback).toHaveBeenCalledTimes(2);
     expect(verification.handleRebuildCallback).toHaveBeenCalledWith(
-      expect.objectContaining({ checkId: "chk_1", status: "PASSED", originalHash: WASM, rebuiltHash: WASM }),
+      expect.objectContaining({ checkId: "chk_a", status: "FAILED", originalHash: WASM_A, rebuiltHash: REBUILT_WRONG }),
       null,
       { trusted: true },
     );
+    expect(verification.handleRebuildCallback).toHaveBeenCalledWith(
+      expect.objectContaining({ checkId: "chk_b", status: "PASSED", originalHash: WASM_B, rebuiltHash: WASM_B }),
+      null,
+      { trusted: true },
+    );
+  });
+
+  it("rejects a result whose originalHash is a different contract's wasm", async () => {
+    process.env.GITHUB_TOKEN = "t";
+    process.env.REBUILD_REPO = "Cage4D/Proofmark";
+    delete process.env.REBUILD_CALLBACK_URL;
+
+    stubGitHub([
+      {
+        id: 3,
+        // Title and checkId claim chk_a, but the hash it rebuilt is B's.
+        title: `SEP-58 rebuild check=chk_a wasm=${WASM_A}`,
+        result: { checkId: "chk_a", wasmHash: WASM_A, status: "PASSED", originalHash: WASM_B, rebuiltHash: WASM_B },
+      },
+    ]);
+
+    const { poller, verification } = makeService([{ id: "chk_a", wasmHash: WASM_A }]);
+    await poller.tick();
+
+    expect(verification.handleRebuildCallback).not.toHaveBeenCalled();
+    expect(verification.handleRebuildError).not.toHaveBeenCalled();
+  });
+
+  it("ignores the newest run for another check instead of applying it", async () => {
+    process.env.GITHUB_TOKEN = "t";
+    process.env.REBUILD_REPO = "Cage4D/Proofmark";
+    delete process.env.REBUILD_CALLBACK_URL;
+
+    stubGitHub([
+      {
+        id: 5,
+        title: `SEP-58 rebuild check=chk_b wasm=${WASM_B}`,
+        result: { checkId: "chk_b", wasmHash: WASM_B, status: "PASSED", originalHash: WASM_B, rebuiltHash: WASM_B },
+      },
+    ]);
+
+    const { poller, verification } = makeService([{ id: "chk_a", wasmHash: WASM_A }]);
+    await poller.tick();
+
+    expect(verification.handleRebuildCallback).not.toHaveBeenCalled();
   });
 
   it("does nothing when no checks are queued", async () => {

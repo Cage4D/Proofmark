@@ -13,6 +13,8 @@ const RUN_LOOKBACK = 30;
 
 type WorkflowRun = {
   id: number;
+  name?: string | null;
+  display_title?: string | null;
   status: string | null;
   conclusion: string | null;
   html_url?: string | null;
@@ -29,7 +31,16 @@ type WorkflowArtifact = {
 
 type RebuildArtifactResult = Partial<RebuildCallbackRequest> & {
   status?: "PASSED" | "FAILED" | "ERROR";
+  checkId?: string | null;
+  wasmHash?: string | null;
 };
+
+/** The run name is "SEP-58 rebuild check=<id> wasm=<hash>". */
+function runMatchesCheck(run: WorkflowRun, checkId: string, wasmHash: string): boolean {
+  const title = run.display_title ?? run.name ?? "";
+  if (!title.includes("check=")) return false;
+  return title.includes(`check=${checkId}`) && title.toLowerCase().includes(`wasm=${wasmHash.toLowerCase()}`);
+}
 
 /**
  * Fallback when the GitHub repo has no REBUILD_CALLBACK_URL variable: the rebuild
@@ -88,15 +99,38 @@ export class RebuildPollerService implements OnModuleInit, OnModuleDestroy {
     if (checks.length === 0) return;
 
     const runs = await this.listRuns();
+    const completed = runs.filter((r) => r.event === "workflow_dispatch" && r.status === "completed");
+    const payloads = new Map<number, RebuildArtifactResult | null>();
+
     for (const check of checks) {
-      const run = runs.find((r) => r.event === "workflow_dispatch" && r.status === "completed");
+      if (!check.wasmHash) continue;
+      const expectedHash = check.wasmHash.toLowerCase();
+      const run = completed.find((r) => runMatchesCheck(r, check.id, expectedHash));
       if (!run) continue;
-      const payload = await this.readRunResult(run);
-      if (!payload || payload.status !== "PASSED" && payload.status !== "FAILED" && payload.status !== "ERROR") continue;
+
+      let payload = payloads.get(run.id);
+      if (payload === undefined) {
+        payload = await this.readRunResult(run);
+        payloads.set(run.id, payload);
+      }
+      if (!payload) continue;
+      if (payload.status !== "PASSED" && payload.status !== "FAILED" && payload.status !== "ERROR") continue;
+
+      // A result is only valid for the check that asked for it, for the exact
+      // code hash that check is about. Anything else is rejected, not guessed.
+      if (payload.checkId !== check.id) continue;
+      if ((payload.wasmHash ?? "").toLowerCase() !== expectedHash) continue;
+      if ((payload.originalHash ?? "").toLowerCase() !== expectedHash) {
+        console.error(
+          `[rebuild-poller] ignoring result for check ${check.id}: originalHash ${payload.originalHash ?? "missing"} != ${expectedHash}`,
+        );
+        continue;
+      }
+
       const result: RebuildCallbackRequest = {
         checkId: check.id,
         status: payload.status,
-        originalHash: payload.originalHash ?? check.wasmHash ?? "",
+        originalHash: expectedHash,
         rebuiltHash: payload.rebuiltHash,
         image: payload.image,
         sourceSha256: payload.sourceSha256,
