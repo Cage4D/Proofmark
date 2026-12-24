@@ -1,0 +1,71 @@
+# Follows the "How to run" steps in AGENTS.md on a clean machine with Docker.
+# The commands are read from AGENTS.md, so this tests the instructions themselves.
+name: How to run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: docs
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: docs/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read the commands from AGENTS.md
+        run: |
+          mkdir steps
+          awk '/^## How to run/ { on = 1 } on && /^```sh/ { n++; code = 1; next } /^```/ { code = 0 } on && code && n <= 2 { print > ("steps/" n ".sh") }' docs/AGENTS.md
+          grep -q 'git clone' steps/1.sh
+          grep -qx 'pnpm run setup && pnpm dev' steps/2.sh
+          cat steps/1.sh steps/2.sh
+
+      - name: Step 1, clone and set the environment
+        run: |
+          mkdir fresh && cd fresh
+          bash -e ../steps/1.sh
+          git -C Proofmark log -1 --oneline
+
+      - name: Step 2, start everything
+        run: |
+          cd fresh/Proofmark
+          nohup bash -e ../../steps/2.sh > ../../run.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 120); do
+            if curl -fsS -m 5 -o /dev/null http://localhost:4000/v1/health 2>/dev/null &&
+               curl -fsS -m 30 -o /dev/null http://localhost:3000 2>/dev/null; then
+              echo "API and site are up"
+              exit 0
+            fi
+            kill -0 "$pid" 2>/dev/null || { echo "The start command stopped early"; exit 1; }
+            sleep 5
+          done
+          echo "Not up after 10 minutes"
+          exit 1
+
+      - name: Use it
+        run: |
+          api=http://localhost:4000/v1
+          vault=$(curl -fsS "$api/lookup?q=orbit-vault" | jq -er '.data.contractId')
+          curl -fsS "$api/contracts/testnet/$vault" | jq -e '.data | {verdict: .verdict.label, checks: [.checks[] | {method, status, summary}]}'
+          curl -fsS "$api/activity" | jq -e '.data.items | length > 0'
+          for path in / "/c/testnet/$vault" /demo /how /docs; do
+            curl -fsS -o /dev/null -w "%{http_code} $path\n" "http://localhost:3000$path"
+          done
+
+      - name: Setup and server output
+        if: always()
+        run: |
+          docker compose -f fresh/Proofmark/docker-compose.yml ps || true
+          cat run.log || true
