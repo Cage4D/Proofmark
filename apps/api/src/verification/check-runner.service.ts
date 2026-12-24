@@ -119,12 +119,12 @@ export class CheckRunnerService {
   ): Promise<void> {
     const canRebuild = Boolean(sep58?.bldimg && sep58?.source_sha256 && sourceRepo);
     if (!canRebuild) {
-      await this.upsertCheck(network, wasmHash, "SEP58_REBUILD", {
-        status: "NOT_APPLICABLE",
-        summary: "No source repository was declared in this contract's metadata.",
-        details: {},
-        finished: true,
-      });
+      const summary = sourceRepo
+        ? "This contract's metadata has no rebuild info (build image and source archive)."
+        : "No source repository was declared in this contract's metadata.";
+      const existing = await this.verdictStore.latestCheck(network, wasmHash, "SEP58_REBUILD");
+      if (existing && existing.status === "NOT_APPLICABLE" && existing.summary === summary) return;
+      await this.createCheck(network, wasmHash, "SEP58_REBUILD", "NOT_APPLICABLE", summary, {}, true);
       return;
     }
 
