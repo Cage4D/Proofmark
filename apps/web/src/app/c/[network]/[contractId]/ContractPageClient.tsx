@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { ContractInfo } from "@proofmark/shared";
+import type { Check, ContractInfo, Level } from "@proofmark/shared";
 import { BadgeSnippet } from "@/components/BadgeSnippet";
 import { Button, ButtonLink } from "@/components/Button";
 import { ContractSearch } from "@/components/ContractSearch";
@@ -15,11 +15,19 @@ import { api, apiErrorCode, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { badgeMarkdown } from "@/lib/links";
 import { currentVerdict, isRunning } from "@/lib/proof";
-import { isVerified } from "@/lib/verdict";
+import { isVerified, VERDICTS } from "@/lib/verdict";
 
 function registryNote(contract: ContractInfo) {
   const name = contract.registry?.name;
   return typeof name === "string" && name.startsWith("unverified/") ? "Name not reviewed by Registry" : null;
+}
+
+/** What "Check again" found, compared with the verdict shown before it ran. */
+function recheckResult(before: Level, now: Level, checks: Check[]) {
+  const label = VERDICTS[now].full;
+  if (before !== now) return `Check finished. The result changed from “${VERDICTS[before].full}” to “${label}”.`;
+  if (checks.some((check) => check.status === "ERROR")) return `Part of the check couldn't finish. The result is still “${label}”.`;
+  return `Check finished. The result is still “${label}”.`;
 }
 
 function NotLoaded({ error, network, id, onRetry }: { error: Error; network: string; id: string; onRetry: () => void }) {
@@ -59,18 +67,32 @@ export function ContractPageClient({ network, contractId }: { network: string; c
   const [watched, setWatched] = useState(false);
   useEffect(() => { if (pending) setWatched(true); }, [pending]);
 
+  // The API answers once the quick checks are done. Only a rebuild carries on after that, so the result waits for it.
+  const [verdictBefore, setVerdictBefore] = useState<Level | null>(null);
+  const [recheckNote, setRecheckNote] = useState("");
+  const report = (message: string) => { setRecheckNote(message); notify(message); };
+
   const verify = useMutation({
-    mutationFn: () => api.verifyContract(network, contractId),
-    onSuccess: () => {
-      notify("Checking this contract…");
-      return queryClient.invalidateQueries({ queryKey });
+    mutationFn: async (_before: Level) => {
+      await api.verifyContract(network, contractId);
+      await contractQuery.refetch({ throwOnError: true });
     },
-    onError: (error) => notify(
+    onMutate: () => setRecheckNote(""),
+    onSuccess: (_, before) => setVerdictBefore(before),
+    onError: (error) => report(
       apiErrorStatus(error) === 429
         ? "You've checked this a lot. Try again in a minute."
-        : "We couldn't start a new check. Try again in a minute.",
+        : "We couldn't finish the check. Try again in a minute.",
     ),
   });
+
+  const detail = contractQuery.data;
+  useEffect(() => {
+    if (!verdictBefore || !detail || detail.checks.some(isRunning)) return;
+    setVerdictBefore(null);
+    report(recheckResult(verdictBefore, detail.verdict.level, detail.checks));
+    queryClient.invalidateQueries({ queryKey: ["verdict-record"] });
+  }, [verdictBefore, detail, queryClient]);
 
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -95,8 +117,13 @@ export function ContractPageClient({ network, contractId }: { network: string; c
   const { contract, wasm, verdict, checks, sharedWith } = contractQuery.data;
   const state = currentVerdict(verdict.level, checks);
   const running = checks.some(isRunning);
+  const checkNote = verdictBefore && running
+    ? "Rebuilding from source. We'll show the result here when it finishes."
+    : verdictBefore || verify.isPending
+      ? "Checking this contract again…"
+      : recheckNote;
   const checkAgain = (
-    <Button variant={isVerified(state) ? "outline" : "primary"} onClick={() => verify.mutate()} disabled={running || verify.isPending}>
+    <Button variant={isVerified(state) ? "outline" : "primary"} onClick={() => verify.mutate(verdict.level)} disabled={running || verify.isPending}>
       {running || verify.isPending ? "Checking…" : "Check again"}
     </Button>
   );
@@ -119,6 +146,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
               {(isVerified(state) || contract.isBuiltIn) && <ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink>}
               {!contract.isBuiltIn && checkAgain}
             </div>
+            {checkNote && <p className="proof-note">{checkNote}</p>}
           </div>
           <ProofFacts wasm={wasm} checks={checks} checkedAt={verdict.checkedAt} contractId={contract.id} builtIn={contract.isBuiltIn} />
         </div>
