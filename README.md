@@ -32,10 +32,9 @@ We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15
 
 ## Known issues
 
-As of 23 Dec 2026:
+As of 24 Dec 2026:
 
 - **GitHub token:** the hosted API needs a `GITHUB_TOKEN` with access to `Cage4D/Proofmark` to check SEP-55 attestations and dispatch rebuilds. With an expired token those checks show `ERROR` ("Couldn't finish"); the verdict is kept, because a check that can't finish never changes a verdict.
-- **Blend and Reflector show "Not verified" on the live site, but they have GitHub build records.** The hosted database stored their metadata before our parser read every metadata section, and it doesn't read it again. A fresh local copy shows all three (Blend pool factory, Blend backstop, Reflector) as **Verified: built by GitHub**.
 - **Hosted API on free tier:** the service sleeps after 15 minutes idle, so the first request after a quiet spell takes a few seconds.
 
 ## What works now
