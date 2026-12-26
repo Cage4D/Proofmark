@@ -63,23 +63,39 @@ No code at all: paste a transaction at [/check](https://proofmark-puce.vercel.ap
 |---|---|
 | Wallet screens usually show a contract ID and a function | Whether that ID runs its authors' code, and which other contracts the call reaches |
 | [Stellar Expert](https://stellar.expert) shows validation on a contract's page (we read it as an extra signal) | You have to go and look, one contract at a time |
-| Rebuild tools compare one contract with its source | They need a contract in hand, not a transaction you're about to sign |
-| Threat scanners look for known bad behaviour | Whether a contract nobody has reported yet runs its published source |
+| [Sorofy](https://github.com/erdemasik001/Sorofy) rebuilds contracts, records verdicts from several staked verifiers on-chain, and has a [gate](https://sorofy.site/gate/) that blocks a deposit into unverified code before you sign | The gate checks the one contract you're depositing into, not the others the call reaches |
+| [Soroban Verifier](https://sv.blocksmith.co/docs/) by 57Blocks rebuilds a contract from its source and publishes the result, with a TypeScript SDK | You ask about a contract, not about a transaction you're about to sign |
+| [Blockaid](https://blockaid.io/blog/stellar-bolsters-ecosystem-wide-security-with-blockaid) scans transactions for threats in wallets such as Freighter and Lobstr | Whether each contract runs its published source |
 
-Proofmark starts from the transaction.
+Rebuilding contracts and checking before you sign are not new on Stellar. What Proofmark adds is where it starts: from any unsigned contract call, it finds every contract the call reaches and shows the source proof for each one. Sorofy is ahead of us on one point: it has several verifiers with money at stake, and we have one.
+
+## What "verified" doesn't mean
+
+Verified means the code matches its published source. It doesn't mean the code is safe, audited or honest. A thief who publishes the source of a vault that keeps 1% would pass this check, so look at which repo the code came from and at what the transaction moves.
 
 ## Why it's needed
 
 We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15 of those codes name a source repo, and 1 carries what a rebuild needs. Count again with `node scripts/sample-proof.mjs` (no install, no keys).
 
-On mainnet, we took 12 moments across the week before 26 Dec 2026 and found 49 different codes in use. 9 name a source repo, 7 have a GitHub build record for that exact code, and 1 carries what a rebuild needs. Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
+On mainnet, we sample 12 moments across the past week and count the different codes in use. The week moves, so each run gives different numbers. Two runs on 26 Dec 2026:
+
+| | First run | Second run |
+|---|---|---|
+| Different codes in use | 49 | 34 |
+| Name a source repo | 9 | 7 |
+| Have a GitHub build record for that exact code | 7 | 5 |
+| Carry what a rebuild needs | 1 | 0 |
+
+Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 
 ## Known issues
 
 As of 26 Dec 2026:
 
 - **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
-- **One key does two jobs.** On testnet the same key records verdicts and issues Demo USDC. The verdict contract's admin is a separate key that the API never holds.
+- **One key does three jobs.** On testnet the same key records verdicts, issues Demo USDC and receives the copycat's 1%. The verdict contract's admin is a separate key that the API never holds.
+- **The Guard only reads contract calls.** Ordinary payments and account changes are turned away with an error, and `guardedSign` throws on them. Send it only transactions that call a contract.
+- **Most contracts have no proof yet,** so the Guard warns about many honest ones too. "Not verified" means nobody has shown proof, not that the contract is bad.
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
 - **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
 
@@ -88,7 +104,7 @@ As of 26 Dec 2026:
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
 - **SEP-55 signature check:** done with `sigstore`. We check the signature, that it was made by a GitHub workflow in that repo, and that the record names this exact code.
 - **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids-and-transactions). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
-- **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
+- **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. We haven't set them, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
 ## How to run
 
@@ -176,7 +192,7 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 | **Does not match its source** recorded for our test fixture | [`6e14efcf…7fc242`](https://stellar.expert/explorer/testnet/tx/6e14efcf26355e116574107ca20e0460206c0a46c8eba8246edbfdbf3f7fc242) |
 | 10 USDC deposited on the live demo after the Guard passed it | [`f2eaaf0c…caf3e0`](https://stellar.expert/explorer/testnet/tx/f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0) |
 
-The copycat has no deposit from us here: the Guard flagged it and we pressed **Don't sign**. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one.
+There's no copycat deposit in this table: the Guard flagged it and we pressed **Don't sign**. Anyone can still choose to sign one in the demo, so the live feed may show some. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one.
 
 [docs/proof.md](docs/proof.md) has the full trail: source archive, build image, GitHub record, every rebuild, older transactions, and how we made the mismatch.
 
