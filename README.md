@@ -15,6 +15,8 @@ node scripts/check-chain.mjs
 
 No install, no keys, no Docker, and it doesn't call our API. It reads Stellar testnet directly and checks that `orbit-vault` runs the code we say, hashes that code again on your machine, and reads the verdicts recorded on-chain: one **Rebuilt and matched**, one **Does not match its source**. Needs Node 22.12 or newer.
 
+To check that the evidence our API publishes is what we recorded on-chain: `node scripts/check-evidence.mjs`
+
 To rebuild the source yourself and compare, with Docker: `pnpm install && pnpm rebuild:verify -- --wasm-hash e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`
 
 ## How it works
@@ -68,7 +70,7 @@ Proofmark starts from the transaction.
 
 ## Why it's needed
 
-We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15 of those codes name a source repo, and 1 carries what a rebuild needs. Count again with `node scripts/sample-proof.mjs` (no install, no keys). 
+We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15 of those codes name a source repo, and 1 carries what a rebuild needs. Count again with `node scripts/sample-proof.mjs` (no install, no keys).
 
 On mainnet, we took 12 moments across the week before 26 Dec 2026 and found 49 different codes in use. 9 name a source repo, 7 have a GitHub build record for that exact code, and 1 carries what a rebuild needs. Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 
@@ -82,24 +84,11 @@ As of 26 Dec 2026:
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
 - **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
 
-## What works now
-
-- **Web app** (Next.js): home and search, contract and code pages, check any transaction (testnet and mainnet), demo (throwaway account or a real wallet), Guard panel, docs and how pages.
-- **API** (NestJS + Prisma/Postgres): lookup, contract/wasm detail, verify, guard inspect/submitted, activity, demo config/fund, rebuild callback, badge, admin reseed.
-- **SEP-58 rebuild runner** (`scripts/rebuild.ts`): fetches the Wasm from Stellar RPC, validates its `contractmetav0` metadata against SEP-58, requires a single-architecture digest-pinned `docker.io/stellar/stellar-cli` image, downloads and hash-checks `source_uri`, rebuilds from the extracted archive mounted at `/source` in that image, and compares SHA-256 with the on-chain hash. It runs in GitHub Actions (`.github/workflows/rebuild.yml`) or locally with Docker (`pnpm worker:rebuild --check <id>`, `pnpm rebuild:verify -- --wasm-hash <hex>`), and posts a signed result to `/v1/internal/rebuild-callback`.
-- **Proof for `orbit-vault`:** the live site shows **MATCHED** ("Verified: rebuilt and matched") with repo, commit, build image, both hashes, source archive fingerprint and the transaction that recorded it. See [Proof for `orbit-vault`](#proof-for-orbit-vault).
-- **Mainnet lookups:** search finds mainnet contracts by contract ID or code fingerprint, read-only. Registry names are looked up on testnet only.
-- **Shared contract**: `openapi/openapi.yaml` is the source of truth; shared Zod schemas in `packages/shared`.
-- **Contracts** (Rust/Soroban, unit-tested):
-  - `proofmark-verdicts` — admin allowlist, `record`, `get`, `require_level`, events, persistent TTL.
-  - `orbit-vault` — demo vault the honest flow verifies.
-  - `orbit-vault-copycat` — same surface, skims 1% of deposits to a fixed address (the dishonest case).
-
 ## Unfinished / mocked
 
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
 - **SEP-55 signature check:** done with `sigstore`. We check the signature, that it was made by a GitHub workflow in that repo, and that the record names this exact code.
-- **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids--tx-hashes). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
+- **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids-and-transactions). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
 - **`@proofmark/guard` is not in the npm registry.** It installs from our site with the command above.
 - **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
@@ -149,8 +138,8 @@ Type `run`: plain `pnpm setup` is a different command, built into pnpm. `pnpm ru
 ```sh
 pnpm dev:mock # labelled mock: Prism static examples from openapi/openapi.yaml (:4010)
 pnpm dev:api # NestJS API (:4000)
-pnpm dev:web # Next.js web (:3000)
-pnpm lint # web app lint
+pnpm dev:web # Next.js web (:3000, or set PORT)
+pnpm lint # everything: API, web, Guard, scripts
 pnpm test # workspace tests (API, web, Guard + contract tests)
 pnpm typecheck # workspace typecheck
 pnpm build # workspace builds
@@ -190,53 +179,21 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 | GET | `/v1/badge/:network/:id.svg` | Verification badge |
 | POST | `/v1/admin/reseed` | Run the seed checks again (`x-admin-token`) |
 
-## Testnet IDs / tx hashes
+## Testnet IDs and transactions
 
-- `proofmark-verdicts` contract: `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC` (wasm `51421e05…c553e`)
-- `orbit-vault` contract: `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` (wasm `e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`)
-- `orbit-vault-copycat` contract: `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` (wasm `2839a055…147b80`)
-- Demo USDC SAC: `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX`
-- Verifier allowlist tx (`add_verifier`): `2233fae3173aa5c9910d9184dca9925ba81a518db9644bb377fbedad0b61971f`
-- Verdict record tx (`orbit-vault`, `MATCHED`, 23 Dec: `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`, recorded 23 Dec 2026 by the hosted API after the rebuild poller applied the GitHub run result). Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one
-- Verdict record tx (`orbit-vault`, `ATTESTED`, intermediate — superseded): `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89`
-- Verdict record tx (`orbit-vault`, `MATCHED`, 20 Dec, superseded): `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`
-- Verdict record tx (`orbit-vault`, `NONE`, 23 Dec, overwritten later the same day by a `MATCHED` record): `8919266bb2ec5d92d8b6085c7ae0d7c6a13b33e1585e8e53a469ec421b3d6780`
-- Verdict record tx (mismatch fixture, `MISMATCH`): `a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4`
-- Real deposit tx: `f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0` (successful, on the current vault contract `CD7MG…NJYN`, 10 USDC, ledger 6406329, 2026-12-23T19:48:23Z, signed on the live [/demo](https://proofmark-puce.vercel.app/demo) with a throwaway account after the Guard returned `OK`)
-- Earlier deposit tx: `6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd` (successful, on the *previous* vault contract `CCVEP…D7`, 10 USDC, 2026-12-20T20:56:56Z, signed in `/demo` with a throwaway account)
-- Copycat deposit attempt tx: none — the Guard returned `WARN` ("Orbit Vault (copycat, for the demo) isn't verified") and **Don't sign** was clicked, so nothing was signed or submitted.
-- Previous `orbit-vault` deployment (kept on testnet, no build metadata, verdict `NONE`): contract `CCVEPGCJBJMZU3M5G564PYKGD5IURF4G4PHEDVHZF6L6XJCHS6OR23D7`, wasm `4991e12f…e3add9`. Its verdict record tx: `e766919572dd96ce7c141d454c2786e935e1c1f91d78ab497328937926ceb320`.
+| What | ID |
+|---|---|
+| `orbit-vault` | `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` |
+| `orbit-vault-copycat` | `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` |
+| `proofmark-verdicts` | `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC` |
+| Demo USDC | `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX` |
+| **Rebuilt and matched** recorded for `orbit-vault`, 23 Dec 2026 | [`5f3d65f0…95ea81`](https://stellar.expert/explorer/testnet/tx/5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81) |
+| **Does not match its source** recorded for our test fixture | [`a06bffe6…4f14a4`](https://stellar.expert/explorer/testnet/tx/a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4) |
+| 10 USDC deposited on the live demo after the Guard passed it | [`f2eaaf0c…caf3e0`](https://stellar.expert/explorer/testnet/tx/f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0) |
 
-## Proof for `orbit-vault`
+The copycat has no deposit from us here: the Guard flagged it and we pressed **Don't sign**. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one.
 
-The contract, its code and every transaction below are on Stellar testnet. Compare them with `GET /v1/contracts/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` or on stellar.expert.
-
-- **Contract:** `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` (demo USDC token in constructor).
-- **Wasm:** `e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`, 2,518 bytes.
-- **Build image (`bldimg`):** `docker.io/stellar/stellar-cli:30.1.0@sha256:e52b73bd1ddd4509663ce0ce9f962801361076af62e6a474dab2f271f49c6ca5` (amd64 single-architecture manifest; toolchain `1.100.1-x86_64-unknown-linux-gnu`).
-- **Source archive (`source_uri`):** <https://github.com/Cage4D/Proofmark/releases/download/source-archive/source.tar.gz>
-- **Source archive fingerprint (`source_sha256`):** `84d0f996ce9cc53c78f4babb7c104d698beef0f87e4fafe8b3623d6f23a8b4e7` (`git archive HEAD:contracts/orbit-vault`, top-level dir `orbit-vault/`, created from commit `f33a4ce`; the contract sources are unchanged in later commits).
-- **Source repo (`source_repo`):** `github:Cage4D/Proofmark`.
-- **Recorded build fields:** `bldopt: --locked`. The Wasm's `contractmetav0` carries `rsver`, `rssdkver`, `cliver`, `source_repo`, `bldimg`, `source_sha256`, `source_uri`, `bldopt`.
-- **SEP-55 GitHub attestation:** `actions/attest-build-provenance` in [release-orbit-vault.yml run 50688281055](https://github.com/Cage4D/Proofmark/actions/runs/50688281055) — subject digest `sha256:e866b142…e384f6`, commit `5216fb47ab590c01f368447c728067e16be55ffc`.
-- **SEP-58 rebuilds that produced the identical hash `e866b142…e384f6`:**
-  1. `release-orbit-vault.yml` run `50688281055` (GitHub runner, pinned image).
-  2. Local Docker rebuild via `pnpm worker:rebuild --check cmxwf56dt0006mff1eapd908n` (callback accepted over the signed endpoint).
-  3. GitHub `rebuild.yml` run [50690643191](https://github.com/Cage4D/Proofmark/actions/runs/50690643191) (`rebuild-result` artifact: `PASSED`, original = rebuilt).
-  4. GitHub `rebuild.yml` run [51442085605](https://github.com/Cage4D/Proofmark/actions/runs/51442085605) on 23 Dec 2026 (`check=cmy0n8ltl0009iv3gkiw042bk`, `wasm=e866b142…e384f6`), dispatched by the hosted API and applied by its rebuild poller (`PASSED`, original = rebuilt). This run produced the 23 Dec on-chain `MATCHED` record below.
-- **Verdicts recorded on-chain in `proofmark-verdicts`:**
-  - `ATTESTED` first, once the GitHub attestation was found: tx `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89` (ledger 6356426).
-  - `MATCHED` when the local rebuild callback arrived: tx `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc` (ledger 6356511). `verdicts.get(e866b142…e384f6, verifier)` stored level 2 with this transaction, with evidence URI `http://127.0.0.1:4000/v1/wasm/testnet/e866b142…e384f6` (local API URL).
-  - `MATCHED` recorded again by the hosted API on 23 Dec 2026 after the GitHub rebuild run above: tx `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`. Its evidence URI is `https://proofmark-api-oahe.onrender.com/v1/wasm/testnet/e866b142…e384f6`.
-
-### Demonstrating `MISMATCH`
-
-To exercise the failure path with the real pipeline (not a fake verdict), a deliberately mislabelled fixture was uploaded and deployed:
-
-- Fixture contract: `CAQR7PTJL4346MHFLGIIEQEVRTNXV3TNXTPDHJCSL5T6TIGFORDG7KOX`, wasm `0deb336907d3b78aec47389a4f90af6b5dd15b196b703e678cfac0dd32a6efac`.
-- Its `contractmetav0` declares a tampered source archive instead: `source_sha256` `3fc5821dff7e047b3c21f2b05b0eca660f84c98544e7d61fdbc5c6922e378fcf`, `source_uri` <https://github.com/Cage4D/Proofmark/releases/download/source-archive/source-tampered.tar.gz> (same vault, but `deposit` credits 1 extra unit). The fixture was made by rewriting `contractmetav0` in a copy of the honest Wasm (custom section only; code untouched), uploading that Wasm and deploying it with the demo token as constructor argument. The declared source builds something else than what is on-chain.
-- `rebuild.yml` run [50690309169](https://github.com/Cage4D/Proofmark/actions/runs/50690309169) rebuilt the tampered archive to `3fd970274b43ccc94a3414e2f8b28f254a28ea63abbd21d4f4cf467667de7c51`, which differs from `0deb3369…efac` → `SEP58_REBUILD FAILED` (`hash_mismatch`). Result relayed to the signed callback; verdict **MISMATCH** ("Does not match its source"), on-chain record tx `a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4` (ledger 6356626), on-chain level 3.
-- The fixture is **not** part of the demo config or UI; it exists on testnet only to prove the verifier detects a source/code mismatch and records it.
+[docs/proof.md](docs/proof.md) has the full trail: source archive, build image, GitHub record, every rebuild, older transactions, and how we made the mismatch.
 
 ## Repo layout
 
@@ -246,11 +203,14 @@ apps/web Next.js web app
 packages/shared Shared Zod schemas/types (dual CJS + types build)
 packages/guard @proofmark/guard — before-you-sign check
 openapi/ OpenAPI contract (source of truth)
+docs/ how it is built, the proof trail, the design system
 contracts/ Soroban contracts: verdicts, orbit-vault, orbit-vault-copycat
 examples/ a contract that refuses unverified code
 scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish helpers
 .github/workflows/ ci, rebuild (SEP-58 verifier), release-orbit-vault (SEP-55 + SEP-58 proof)
 ```
+
+[docs/architecture.md](docs/architecture.md) explains how the parts fit together and the rules the code keeps.
 
 ## Deploying
 

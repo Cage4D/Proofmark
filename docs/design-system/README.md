@@ -2,7 +2,7 @@
 
 Proofmark tells anyone about to sign a Stellar transaction whether the contract's code matches its published source. This system holds the parts of the approved Proofmark site: black ground, one cyan for proof, one amber for "not verified", big quiet Inter headlines and real product UI as the art.
 
-**Where it comes from.** `SITE.md` and the approved page (`docs/design/approved/home.html`) lead. Values here were measured from that page. If a token would change how the approved page looks, the page wins.
+**Where it comes from.** The approved page (`docs/design/approved/home.html`) leads. Values here were measured from that page. If a token would change how the approved page looks, the page wins.
 
 ## Voice and content
 
@@ -86,7 +86,7 @@ GSAP (`@gsap/react`, ScrollTrigger) and Lenis on GSAP's clock. Under `prefers-re
 
 ## Rules from the product
 
-- Every screen has loading, empty, error and success states. Copy comes from FRONTEND_SPEC §7.
+- Every screen has loading, empty, error and success states.
 - One primary (white) action per screen. Cyan button only for the safe choice in the Guard.
 - Never invent a verdict. Most third-party contracts honestly show "Not verified".
 - Testnet only. No wallet or account needed for the golden path.

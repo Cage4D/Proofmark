@@ -11,6 +11,6 @@ Pill buttons that say exactly what happens; white is the one main action per scr
 - `pm-cli`: an install command shown as a pill; it copies on click (toast "Copied").
 
 ## Rules
-- Labels are verbs from FRONTEND_SPEC §7: "Try the before-you-sign check", "Continue to sign", "Don't sign", "Sign anyway", "Cancel", "Check", "Check again", "Copy".
+- Labels are verbs: "Try the before-you-sign check", "Continue to sign", "Don't sign", "Sign anyway", "Cancel", "Check", "Check again", "Copy".
 - Hover and press within 120ms (`dur-press`); focus ring 2px accent.
 - Never cyan for a normal call to action; cyan means "the safe choice".
