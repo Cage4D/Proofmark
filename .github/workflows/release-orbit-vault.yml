@@ -1,21 +1,31 @@
-name: Release orbit-vault (full proof)
+name: Release a contract with full proof
 
-# Produces the full proof for orbit-vault (SEP-58 + SEP-55).
+# Builds one of our contracts so that anyone can prove what it was built from (SEP-58 + SEP-55).
 #
-# It downloads the published source archive (the exact bytes identified by
-# `source_sha256` in the deployed Wasm), checks its hash, and builds
-# orbit-vault inside the single-architecture, digest-pinned Stellar CLI image
-# recorded by `bldimg`, passing every SEP-58 field through `--meta` /
-# `--meta bldopt`. It then attests the Wasm with GitHub build provenance
-# (SEP-55) and uploads the Wasm as an artifact.
+# It downloads the published source archive, checks its hash, and builds it inside the
+# digest-pinned Stellar CLI image, recording every SEP-58 field in the Wasm. GitHub then signs a
+# build record for that Wasm (SEP-55). The same archive and image always give the same Wasm hash.
 #
-# Re-running this workflow on the same archive and image reproduces the same
-# Wasm hash (that is what the SEP-58 rebuild runner checks).
+# To make a new archive: git archive --prefix=<folder>/ HEAD:contracts/<folder> | gzip -n > source.tar.gz
+# Upload it to a release in this repo, then run this workflow with its address and SHA-256.
 on:
   workflow_dispatch:
     inputs:
+      contract:
+        description: Folder in contracts/
+        required: true
+        type: choice
+        options: [orbit-vault, verdicts]
+      sourceUri:
+        description: Address of the published source archive
+        required: true
+        default: https://github.com/Cage4D/Proofmark/releases/download/source-archive/source.tar.gz
+      sourceSha256:
+        description: SHA-256 of that archive
+        required: true
+        default: 84d0f996ce9cc53c78f4babb7c104d698beef0f87e4fafe8b3623d6f23a8b4e7
       expectedWasmHash:
-        description: Optional Sha256 of the Wasm the built hash must equal
+        description: Optional SHA-256 the built Wasm must have
         required: false
         default: ""
 
@@ -25,12 +35,11 @@ permissions:
   attestations: write
 
 env:
-  # SEP-58 build environment. These values are recorded in the Wasm metadata;
-  # change them together and rebuild/redeploy.
   IMAGE: docker.io/stellar/stellar-cli:30.1.0@sha256:e52b73bd1ddd4509663ce0ce9f962801361076af62e6a474dab2f271f49c6ca5
-  # Release asset created from `git archive HEAD:contracts/orbit-vault`.
-  SOURCE_URI: https://github.com/Cage4D/Proofmark/releases/download/source-archive/source.tar.gz
-  SOURCE_SHA256: 84d0f996ce9cc53c78f4babb7c104d698beef0f87e4fafe8b3623d6f23a8b4e7
+  CONTRACT: ${{ inputs.contract }}
+  SOURCE_URI: ${{ inputs.sourceUri }}
+  SOURCE_SHA256: ${{ inputs.sourceSha256 }}
+  EXPECTED_WASM_HASH: ${{ inputs.expectedWasmHash }}
 
 jobs:
   release:
@@ -46,13 +55,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/src"
           tar -xzf "$RUNNER_TEMP/source.tar.gz" -C "$RUNNER_TEMP/src"
           chmod -R a+rwX "$RUNNER_TEMP/src"
-          ls -la "$RUNNER_TEMP/src/orbit-vault"
+          ls -la "$RUNNER_TEMP/src/$CONTRACT"
 
-      - name: Build orbit-vault with SEP-58 metadata in the pinned image
+      - name: Build it with SEP-58 metadata in the pinned image
         run: |
           TOOLCHAIN=$(docker run --rm --entrypoint rustup "$IMAGE" default | cut -d' ' -f1)
           echo "toolchain: $TOOLCHAIN"
-          SRC="$RUNNER_TEMP/src/orbit-vault"
+          SRC="$RUNNER_TEMP/src/$CONTRACT"
           docker run --rm -v "$SRC:/source" -w /source \
             -e RUSTUP_TOOLCHAIN="$TOOLCHAIN" "$IMAGE" \
             contract build --locked \
@@ -62,26 +71,26 @@ jobs:
               --meta source_uri="$SOURCE_URI" \
               --meta bldopt=--locked
           mkdir -p dist
-          cp "$SRC/target/wasm32v1-none/release/orbit_vault.wasm" dist/orbit-vault.wasm
-          sha256sum dist/orbit-vault.wasm | tee dist/wasm-sha256.txt
+          cp "$SRC"/target/wasm32v1-none/release/*.wasm "dist/$CONTRACT.wasm"
+          sha256sum "dist/$CONTRACT.wasm" | tee dist/wasm-sha256.txt
 
       - name: Show the recorded metadata
         run: |
-          docker run --rm -v "$PWD/dist:/w" "$IMAGE" contract info meta --wasm /w/orbit-vault.wasm
+          docker run --rm -v "$PWD/dist:/w" "$IMAGE" contract info meta --wasm "/w/$CONTRACT.wasm"
 
-      - name: Check the built hash matches the deployed Wasm
+      - name: Check the hash is the expected one
         if: inputs.expectedWasmHash != ''
         run: |
-          echo "${{ inputs.expectedWasmHash }}  dist/orbit-vault.wasm" | sha256sum -c -
+          echo "$EXPECTED_WASM_HASH  dist/$CONTRACT.wasm" | sha256sum -c -
 
       - name: Attest build provenance (SEP-55)
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: dist/orbit-vault.wasm
+          subject-path: dist/${{ inputs.contract }}.wasm
 
       - uses: actions/upload-artifact@v4
         with:
-          name: orbit-vault-wasm
+          name: ${{ inputs.contract }}-wasm
           path: |
-            dist/orbit-vault.wasm
+            dist/${{ inputs.contract }}.wasm
             dist/wasm-sha256.txt

@@ -11,6 +11,9 @@
  * Run: pnpm contracts:deploy
  * Redeploy only orbit-vault (keeps the existing verdicts contract and token):
  *      pnpm contracts:deploy -- --only=vault
+ * Redeploy only the verdicts contract. The deploying key becomes its admin, so use one the API
+ * doesn't hold, and set STELLAR_VERIFIER_ADDRESS to the key the API records with:
+ *      pnpm contracts:deploy -- --only=verdicts
  *
  * The verdicts contract allowlists the verifier (`STELLAR_VERIFIER_ADDRESS`,
  * default: the deploying key) so the API can call `record()`.
@@ -147,6 +150,16 @@ async function addVerifier(verdicts: string, verifier: string) {
   console.log(`verifier allowlisted on proofmark-verdicts: ${verifier}`);
 }
 
+async function deployVerdicts(): Promise<string> {
+  // `add_verifier` needs the admin's signature, and this script only has the deploying key.
+  if (adminAddress !== source.publicKey()) throw new Error("STELLAR_ADMIN_ADDRESS must be the deploying key.");
+  const wasmHash = await uploadWasm("proofmark-verdicts");
+  const verdicts = await createContract(wasmHash, [StellarSdk.Address.fromString(adminAddress).toScVal()]);
+  console.log(`proofmark-verdicts: ${verdicts}`);
+  await addVerifier(verdicts, process.env.STELLAR_VERIFIER_ADDRESS ?? source.publicKey());
+  return verdicts;
+}
+
 function updateEnvFile(updates: Record<string, string>) {
   const envFile = resolve(ROOT, ".env.local");
   const existing = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";
@@ -174,11 +187,11 @@ async function main() {
     return;
   }
 
-  const verdictsHash = await uploadWasm("proofmark-verdicts");
-  const verdicts = await createContract(verdictsHash, [StellarSdk.Address.fromString(adminAddress).toScVal()]);
-  console.log(`proofmark-verdicts: ${verdicts}`);
-  const verifier = process.env.STELLAR_VERIFIER_ADDRESS ?? source.publicKey();
-  await addVerifier(verdicts, verifier);
+  const verdicts = await deployVerdicts();
+  if (only === "verdicts") {
+    updateEnvFile({ VERDICTS_CONTRACT_ID: verdicts });
+    return;
+  }
 
   const token = await deployStellarAsset(issuer);
   const vaultHash = await uploadWasm("orbit-vault");

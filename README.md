@@ -207,7 +207,7 @@ docs/ how it is built, the proof trail, the design system
 contracts/ Soroban contracts: verdicts, orbit-vault, orbit-vault-copycat
 examples/ a contract that refuses unverified code
 scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish helpers
-.github/workflows/ ci, rebuild (SEP-58 verifier), release-orbit-vault (SEP-55 + SEP-58 proof)
+.github/workflows/ ci, rebuild (SEP-58 verifier), release-orbit-vault (builds our contracts with full SEP-55 + SEP-58 proof)
 ```
 
 [docs/architecture.md](docs/architecture.md) explains how the parts fit together and the rules the code keeps.
