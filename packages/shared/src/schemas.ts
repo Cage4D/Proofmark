@@ -91,7 +91,17 @@ export const GuardContract = z.object({
   label: z.string(),
   reason: z.string(),
   isBuiltIn: z.boolean(),
+  displayName: z.string().nullable().optional(),
   previousCode: PreviousCode.nullable().optional(),
+});
+
+/** One movement of a Stellar asset, seen when the transaction was simulated. Null means created or destroyed. */
+export const TokenMove = z.object({
+  asset: z.string(),
+  issuer: z.string().nullable(),
+  amount: z.string(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
 });
 
 export const GuardResult = z.object({
@@ -101,6 +111,7 @@ export const GuardResult = z.object({
   summary: z.string(),
   contracts: z.array(GuardContract),
   blockedBy: z.array(z.string()),
+  moves: z.array(TokenMove).optional(),
   checkedAt: z.string(),
   unsignedTxXdrHash: z.string(),
 });
@@ -212,6 +223,7 @@ export type ContractDetail = z.infer<typeof ContractDetail>;
 export type WasmDetail = z.infer<typeof WasmDetail>;
 export type LookupResult = z.infer<typeof LookupResult>;
 export type GuardContract = z.infer<typeof GuardContract>;
+export type TokenMove = z.infer<typeof TokenMove>;
 export type GuardResult = z.infer<typeof GuardResult>;
 export type ActivityItem = z.infer<typeof ActivityItem>;
 export type Stats = z.infer<typeof Stats>;

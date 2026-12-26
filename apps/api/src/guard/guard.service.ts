@@ -34,7 +34,7 @@ export class GuardService {
       throw new ApiError(400, "INVALID_TX", "We couldn't read this transaction.");
     }
     const network: Network = body.network ?? "testnet";
-    const footprint = await this.stellar.simulateFootprint(body.unsignedTxXdr, network);
+    const { contracts: footprint, moves } = await this.stellar.simulateFootprint(body.unsignedTxXdr, network);
 
     const contracts: GuardResult["contracts"] = [];
     for (const entry of footprint) {
@@ -49,6 +49,7 @@ export class GuardService {
         label: resolved.verdict.label,
         reason: resolved.verdict.reason,
         isBuiltIn: resolved.contract.isBuiltIn,
+        displayName: resolved.contract.displayName,
         previousCode: resolved.previousCode,
       });
     }
@@ -83,6 +84,7 @@ export class GuardService {
       summary: decision.summary,
       contracts: ordered,
       blockedBy,
+      moves,
       checkedAt,
       unsignedTxXdrHash,
     };

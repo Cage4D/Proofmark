@@ -169,7 +169,7 @@ describe("StellarService", () => {
       id === CONTRACT_A ? { wasmHash: WASM_HASH, isBuiltIn: false } : { wasmHash: null, isBuiltIn: true },
     );
 
-    const contracts = await svc.simulateFootprint(invokeTx.toXDR());
+    const { contracts } = await svc.simulateFootprint(invokeTx.toXDR());
     expect(contracts).toEqual([
       { contractId: CONTRACT_A, wasmHash: WASM_HASH, isBuiltIn: false },
       { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
@@ -214,9 +214,26 @@ describe("StellarService", () => {
       .spyOn(svc, "getContractWasmHash")
       .mockResolvedValue({ wasmHash: WASM_HASH, isBuiltIn: false });
 
-    const contracts = await svc.simulateFootprint(invokeTx.toXDR(), "mainnet");
+    const { contracts } = await svc.simulateFootprint(invokeTx.toXDR(), "mainnet");
     expect(getHashSpy).toHaveBeenCalledWith("mainnet", CONTRACT_A);
     expect(contracts).toEqual([{ contractId: CONTRACT_A, wasmHash: WASM_HASH, isBuiltIn: false }]);
+  });
+
+  it("asks the next mainnet server when the first one is busy, and never does that on testnet", async () => {
+    const read = vi
+      .spyOn(StellarSdk.rpc.Server.prototype, "getLedgerEntries")
+      .mockRejectedValueOnce(new Error("429"))
+      .mockResolvedValueOnce({
+        entries: [makeInstanceEntry(StellarSdk.xdr.ContractExecutable.contractExecutableStellarAsset())],
+        latestLedger: 1,
+      } as unknown as StellarSdk.rpc.Api.GetLedgerEntriesResponse);
+    const svc = new StellarService();
+    await expect(svc.getContractWasmHash("mainnet", CONTRACT_A)).resolves.toEqual({ wasmHash: null, isBuiltIn: true });
+    expect(read).toHaveBeenCalledTimes(2);
+
+    read.mockReset().mockRejectedValue(new Error("429"));
+    await expect(svc.getContractWasmHash("testnet", CONTRACT_A)).rejects.toMatchObject({ status: 503 });
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("resolves a Registry name when fetch_contract_id simulation succeeds", async () => {

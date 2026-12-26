@@ -236,6 +236,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ContractInfo'
+        previousCode:
+          allOf:
+            - $ref: '#/components/schemas/PreviousCode'
+          nullable: true
 
     LookupResult:
       type: object
@@ -256,6 +260,38 @@ components:
             type: object
             additionalProperties: true
 
+    PreviousCode:
+      type: object
+      description: Different code we checked at the same address before. The contract was upgraded since.
+      required: [wasmHash, level, lastCheckedAt]
+      properties:
+        wasmHash:
+          type: string
+        level:
+          $ref: '#/components/schemas/Level'
+        lastCheckedAt:
+          type: string
+          nullable: true
+
+    TokenMove:
+      type: object
+      description: One movement of a Stellar asset, seen when the transaction was simulated. A null side means the asset was created or destroyed.
+      required: [asset, issuer, amount, from, to]
+      properties:
+        asset:
+          type: string
+        issuer:
+          type: string
+          nullable: true
+        amount:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+
     GuardContract:
       type: object
       required: [contractId, wasmHash, level, label, reason, isBuiltIn]
@@ -273,6 +309,13 @@ components:
           type: string
         isBuiltIn:
           type: boolean
+        displayName:
+          type: string
+          nullable: true
+        previousCode:
+          allOf:
+            - $ref: '#/components/schemas/PreviousCode'
+          nullable: true
 
     GuardInspectRequest:
       type: object
@@ -309,6 +352,10 @@ components:
           type: array
           items:
             type: string
+        moves:
+          type: array
+          items:
+            $ref: '#/components/schemas/TokenMove'
         checkedAt:
           type: string
           format: date-time
@@ -344,7 +391,7 @@ components:
 
     Health:
       type: object
-      required: [ok, network, time]
+      required: [ok, network, time, db, rpc, latestLedger]
       properties:
         ok:
           type: boolean
@@ -353,6 +400,15 @@ components:
         time:
           type: string
           format: date-time
+        db:
+          type: string
+          enum: [ok, down]
+        rpc:
+          type: string
+          enum: [ok, down]
+        latestLedger:
+          type: integer
+          nullable: true
 
 paths:
   /v1/health:
@@ -376,6 +432,9 @@ paths:
                   ok: true
                   network: testnet
                   time: "2026-12-20T12:00:00Z"
+                  db: ok
+                  rpc: ok
+                  latestLedger: 6350000
 
   /v1/lookup:
     get:
@@ -894,6 +953,18 @@ paths:
               example:
                 data:
                   ok: true
+        '400':
+          description: The transaction doesn't call a contract from this check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: This check already has a transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '404':
           description: Not found.
           content:
@@ -1034,3 +1105,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+
+  /v1/badge/{network}/{id}.svg:
+    get:
+      tags: [contracts]
+      operationId: getBadge
+      summary: Verification badge for a contract
+      parameters:
+        - name: network
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Network'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The badge. An unknown contract gets a neutral one.
+          content:
+            image/svg+xml:
+              schema:
+                type: string

@@ -127,6 +127,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts of testnet codes checked and Guard decisions */
+        get: operations["getStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity": {
         parameters: {
             query?: never;
@@ -223,6 +240,23 @@ export interface paths {
         put?: never;
         /** Internal callback from rebuild worker (not public) */
         post: operations["rebuildCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/badge/{network}/{id}.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verification badge for a contract */
+        get: operations["getBadge"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -370,6 +404,7 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             checks: components["schemas"]["Check"][];
             sharedWith?: components["schemas"]["ContractInfo"][];
+            previousCode?: components["schemas"]["PreviousCode"] | null;
         };
         LookupResult: {
             /** @enum {string} */
@@ -381,6 +416,20 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** @description Different code we checked at the same address before. The contract was upgraded since. */
+        PreviousCode: {
+            wasmHash: string;
+            level: components["schemas"]["Level"];
+            lastCheckedAt: string | null;
+        };
+        /** @description One movement of a Stellar asset, seen when the transaction was simulated. A null side means the asset was created or destroyed. */
+        TokenMove: {
+            asset: string;
+            issuer: string | null;
+            amount: string;
+            from: string | null;
+            to: string | null;
+        };
         GuardContract: {
             contractId: string;
             wasmHash: string | null;
@@ -388,6 +437,8 @@ export interface components {
             label: string;
             reason: string;
             isBuiltIn: boolean;
+            displayName?: string | null;
+            previousCode?: components["schemas"]["PreviousCode"] | null;
         };
         GuardInspectRequest: {
             unsignedTxXdr: string;
@@ -403,6 +454,7 @@ export interface components {
             summary: string;
             contracts: components["schemas"]["GuardContract"][];
             blockedBy: string[];
+            moves?: components["schemas"]["TokenMove"][];
             /** Format: date-time */
             checkedAt: string;
             unsignedTxXdrHash: string;
@@ -425,6 +477,11 @@ export interface components {
             network: components["schemas"]["Network"];
             /** Format: date-time */
             time: string;
+            /** @enum {string} */
+            db: "ok" | "down";
+            /** @enum {string} */
+            rpc: "ok" | "down";
+            latestLedger: number | null;
         };
     };
     responses: never;
@@ -459,7 +516,10 @@ export interface operations {
                      *       "data": {
                      *         "ok": true,
                      *         "network": "testnet",
-                     *         "time": "2026-12-20T12:00:00Z"
+                     *         "time": "2026-12-20T12:00:00Z",
+                     *         "db": "ok",
+                     *         "rpc": "ok",
+                     *         "latestLedger": 6350000
                      *       }
                      *     }
                      */
@@ -608,6 +668,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "codesChecked": 7,
+                     *         "codesWithProof": 1,
+                     *         "guardChecks24h": 4,
+                     *         "guardFlagged24h": 2
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: {
+                            codesChecked: number;
+                            /** @description Latest verdict is MATCHED or ATTESTED. */
+                            codesWithProof: number;
+                            guardChecks24h: number;
+                            /** @description Decision was WARN or BLOCK. */
+                            guardFlagged24h: number;
+                        };
+                    };
                 };
             };
         };
@@ -784,8 +883,26 @@ export interface operations {
                     };
                 };
             };
+            /** @description The transaction doesn't call a contract from this check. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description This check already has a transaction. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -940,6 +1057,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getBadge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                network: components["schemas"]["Network"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badge. An unknown contract gets a neutral one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
                 };
             };
         };

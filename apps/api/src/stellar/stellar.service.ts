@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import type { Network } from "@proofmark/shared";
+import type { Network, TokenMove } from "@proofmark/shared";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { ApiError } from "../common/api-error";
 import { errorMessage } from "../common/error-utils";
 import { env } from "../config";
+import { readTokenMoves } from "../domain/token-moves";
 
 // Stellar Registry defaults (stellar-registry-build 0.3.1, verified_contract_id).
 const REGISTRY_DEFAULTS = {
@@ -11,7 +12,8 @@ const REGISTRY_DEFAULTS = {
   mainnet: "CDU4M3LDIOUJJ5F3YXKJ4EJEP5VPRPG6N2LJ5HOQIMN7MNGL3NS3EGUY",
 } as const;
 
-const MAINNET_RPC_URL = "https://mainnet.sorobanrpc.com";
+// Public servers with their own limits, so when one is busy the next one answers.
+const MAINNET_RPC_URLS = ["https://rpc.lightsail.network", "https://mainnet.sorobanrpc.com"];
 const MAINNET_PASSPHRASE = "Public Global Stellar Network ; September 2015";
 const DUMMY_SIM_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const RPC_TIMEOUT_MS = 8000;
@@ -33,12 +35,26 @@ const VERDICT_LEVEL_CODE = {
 
 export type RecordableLevel = keyof typeof VERDICT_LEVEL_CODE;
 export type FootprintContract = { contractId: string; wasmHash: string | null; isBuiltIn: boolean };
+export type Simulation = { contracts: FootprintContract[]; moves: TokenMove[] };
 
 @Injectable()
 export class StellarService {
-  private server(network: string = env().STELLAR_NETWORK) {
-    const url = network === "mainnet" && env().STELLAR_NETWORK !== "mainnet" ? MAINNET_RPC_URL : env().STELLAR_RPC_URL;
+  private server(url: string = env().STELLAR_RPC_URL) {
     return new StellarSdk.rpc.Server(url, { allowHttp: url.startsWith("http://"), timeout: RPC_TIMEOUT_MS });
+  }
+
+  /** Reads from the network's servers in turn until one answers. */
+  private async read<T>(network: Network, run: (server: StellarSdk.rpc.Server) => Promise<T>): Promise<T> {
+    const urls = network === "mainnet" && env().STELLAR_NETWORK !== "mainnet" ? MAINNET_RPC_URLS : [env().STELLAR_RPC_URL];
+    let failure: unknown;
+    for (const url of urls) {
+      try {
+        return await run(this.server(url));
+      } catch (error) {
+        failure = error;
+      }
+    }
+    throw failure;
   }
 
   async latestLedger(): Promise<number> {
@@ -62,7 +78,7 @@ export class StellarService {
           durability: StellarSdk.xdr.ContractDataDurability.persistent(),
         }),
       );
-      const res = await this.server(network).getLedgerEntries(ledgerKey);
+      const res = await this.read(network, (server) => server.getLedgerEntries(ledgerKey));
       const entry = res.entries[0];
       if (!entry) throw new ApiError(404, "NOT_FOUND", "Contract not found on-chain.");
       const executable = entry.val.contractData().val().instance().executable();
@@ -86,7 +102,7 @@ export class StellarService {
       const key = StellarSdk.xdr.LedgerKey.contractCode(
         new StellarSdk.xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, "hex") }),
       );
-      const res = await this.server(network).getLedgerEntries(key);
+      const res = await this.read(network, (server) => server.getLedgerEntries(key));
       const entry = res.entries[0];
       if (!entry) throw new ApiError(404, "NOT_FOUND", "Code not found on-chain.");
       return Buffer.from(entry.val.contractCode().code());
@@ -99,7 +115,7 @@ export class StellarService {
   async simulateFootprint(
     unsignedTxXdr: string,
     network: Network = env().STELLAR_NETWORK,
-  ): Promise<FootprintContract[]> {
+  ): Promise<Simulation> {
     this.assertNetwork(network);
     try {
       // A fee bump only changes who pays. What it does is in the transaction inside.
@@ -117,7 +133,7 @@ export class StellarService {
           "This transaction uploads or creates a contract instead of calling one, so there is no code to check yet.",
         );
       }
-      const sim = await this.server(network).simulateTransaction(tx);
+      const sim = await this.read(network, (server) => server.simulateTransaction(tx));
       if (StellarSdk.rpc.Api.isSimulationError(sim)) {
         throw new ApiError(422, "INVALID_TX", explainSimulationError(sim.error), { cause: sim.error });
       }
@@ -147,7 +163,7 @@ export class StellarService {
       }
 
       contracts.sort((a, b) => (a.contractId === invoked ? -1 : b.contractId === invoked ? 1 : 0));
-      return contracts;
+      return { contracts, moves: readTokenMoves(sim.events ?? [], this.passphrase(network)) };
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw this.wrapRpcError(error, network);
@@ -166,7 +182,7 @@ export class StellarService {
       (cfg.STELLAR_NETWORK === "testnet" ? REGISTRY_DEFAULTS.testnet : REGISTRY_DEFAULTS.mainnet);
     if (!registryId) return null;
     try {
-      const server = this.server(cfg.STELLAR_NETWORK);
+      const server = this.server();
       const registry = new StellarSdk.Contract(registryId);
       const source = new StellarSdk.Account(DUMMY_SIM_SOURCE, "0");
       const candidates = name.includes("/") ? [name] : [name, `unverified/${name}`, `verified/${name}`];
@@ -215,7 +231,7 @@ export class StellarService {
     if (!WASM_HASH_PATTERN.test(wasmHash)) return null;
     this.assertNetwork(cfg.STELLAR_NETWORK, true);
     try {
-      const server = this.server(cfg.STELLAR_NETWORK);
+      const server = this.server();
       const contract = new StellarSdk.Contract(cfg.VERDICTS_CONTRACT_ID);
       const verifierKey = StellarSdk.Keypair.fromSecret(cfg.VERIFIER_SECRET);
       const verifierAddr = verifierKey.publicKey();
@@ -277,7 +293,7 @@ export class StellarService {
         )
         .setTimeout(REGISTRY_SIM_TIMEOUT_SECONDS)
         .build();
-      const sim = await this.server(cfg.STELLAR_NETWORK).simulateTransaction(tx);
+      const sim = await this.server().simulateTransaction(tx);
       if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result) return "unknown";
       const record = StellarSdk.scValToNative(sim.result.retval) as { level: number; evidence_uri: string | Buffer } | null;
       if (!record) return null;
@@ -311,7 +327,7 @@ export class StellarService {
   async callsOneOf(network: Network, txHash: string, contractIds: string[]): Promise<boolean | null> {
     this.assertNetwork(network);
     try {
-      const res = await this.server(network).getTransaction(txHash);
+      const res = await this.read(network, (server) => server.getTransaction(txHash));
       if (res.status === StellarSdk.rpc.Api.GetTransactionStatus.NOT_FOUND) return null;
       if (res.status !== StellarSdk.rpc.Api.GetTransactionStatus.SUCCESS) return false;
       const parsed = this.parseTransaction(res.envelopeXdr.toXDR("base64"), network);

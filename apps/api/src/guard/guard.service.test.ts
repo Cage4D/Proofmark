@@ -13,10 +13,13 @@ describe("GuardService", () => {
     const create = vi.fn().mockResolvedValue({ id: "insp_1" });
     const prisma = { guardInspection: { create, findUnique: vi.fn(), update: vi.fn() } } as unknown as PrismaService;
     const stellar = {
-      simulateFootprint: vi.fn().mockResolvedValue([
-        { contractId: CONTRACT_A, wasmHash: "b".repeat(64), isBuiltIn: false },
-        { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
-      ]),
+      simulateFootprint: vi.fn().mockResolvedValue({
+        moves: [],
+        contracts: [
+          { contractId: CONTRACT_A, wasmHash: "b".repeat(64), isBuiltIn: false },
+          { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
+        ],
+      }),
     } as unknown as StellarService;
     const verification = {
       resolveAndEnsureForGuard: vi
@@ -50,10 +53,13 @@ describe("GuardService", () => {
     const create = vi.fn().mockResolvedValue({ id: "insp_ok" });
     const prisma = { guardInspection: { create, findUnique: vi.fn(), update: vi.fn() } } as unknown as PrismaService;
     const stellar = {
-      simulateFootprint: vi.fn().mockResolvedValue([
-        { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
-        { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
-      ]),
+      simulateFootprint: vi.fn().mockResolvedValue({
+        moves: [],
+        contracts: [
+          { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
+          { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
+        ],
+      }),
     } as unknown as StellarService;
     const verification = {
       resolveAndEnsureForGuard: vi
@@ -80,11 +86,14 @@ describe("GuardService", () => {
     const create = vi.fn().mockResolvedValue({ id: "insp_block" });
     const prisma = { guardInspection: { create, findUnique: vi.fn(), update: vi.fn() } } as unknown as PrismaService;
     const stellar = {
-      simulateFootprint: vi.fn().mockResolvedValue([
-        { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
-        { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
-        { contractId: CONTRACT_C, wasmHash: "c".repeat(64), isBuiltIn: false },
-      ]),
+      simulateFootprint: vi.fn().mockResolvedValue({
+        moves: [],
+        contracts: [
+          { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
+          { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
+          { contractId: CONTRACT_C, wasmHash: "c".repeat(64), isBuiltIn: false },
+        ],
+      }),
     } as unknown as StellarService;
     const verification = {
       resolveAndEnsureForGuard: vi
