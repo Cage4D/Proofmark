@@ -12,11 +12,12 @@
  * It doesn't rebuild the source. `pnpm rebuild:verify` does that, with Docker.
  */
 export const RPC_URL = "https://soroban-testnet.stellar.org";
-export const VERDICTS = "CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC";
+export const VERDICTS = "CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O";
 export const VERIFIER = "GDJHDCVK5GLQUZ4YCCIDDMF3B4UH5NQIB4SBLKXZAAZP7BPJZJVQ5BJA";
 export const LEVELS = ["No proof", "Built by GitHub", "Rebuilt and matched", "Does not match its source"];
 export const CASES = [
   { name: "orbit-vault", id: "CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN", hash: "e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6", level: 2 },
+  { name: "proofmark-verdicts", id: VERDICTS, hash: "f6a3e3644d902ba7701c9fb778d94e8492ead3286d241bb42c6ed8910b10b8b7", level: 2 },
   { name: "mismatch fixture", id: "CAQR7PTJL4346MHFLGIIEQEVRTNXV3TNXTPDHJCSL5T6TIGFORDG7KOX", hash: "0deb336907d3b78aec47389a4f90af6b5dd15b196b703e678cfac0dd32a6efac", level: 3 },
 ];
 

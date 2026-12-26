@@ -1,9 +1,9 @@
 /**
  * Keeps Proofmark's testnet contracts and recorded verdicts on the ledger.
  *
- * Soroban storage expires. Our entries were written with about 7 days left, so
- * without this they lapse a week after each deploy or verdict. Anyone may pay to
- * extend an entry, so this uses a new throwaway account funded by Friendbot and
+ * Soroban storage expires. The verdict contract renews its own entries when a verdict is
+ * recorded, but the demo contracts and quiet entries need this. Anyone may pay to extend
+ * an entry, so this uses a new throwaway account funded by Friendbot and
  * needs none of our keys. It changes expiry only, never contents.
  *
  * Run: pnpm contracts:extend
@@ -13,11 +13,9 @@ import { CASES, codeKey, instanceKey, RPC_URL, VERDICTS, VERIFIER, verdictKey } 
 
 /** About 60 days at 5 seconds a ledger, well under the network's maximum. */
 const EXTEND_TO = 1_036_800;
-const VERDICTS_CODE = "51421e0590dc7b0a3f75fa53e8c44b1bde3548391ef3f6d2c341fba7e00c553e";
 const COPYCAT = { id: "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV", hash: "2839a0550c66d6c39ba347835aa4d739cf2f2cb40a41a44d1849438425147b80" };
 /** Every other code fingerprint our verifier has recorded a verdict for. Add new ones here. */
 const RECORDED = [
-  VERDICTS_CODE,
   COPYCAT.hash,
   "4991e12fa1721a1399e124b06de51f0379bd79010c4d01d86d0f21f67ae3add9", // first orbit-vault
   "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9", // Blend pool factory
@@ -37,8 +35,6 @@ const verdictsEntry = (parts: xdr.ScVal[]) =>
 const parse = (key: string) => xdr.LedgerKey.fromXDR(key, "base64");
 
 export const KEYS: xdr.LedgerKey[] = [
-  parse(instanceKey(VERDICTS)),
-  parse(codeKey(VERDICTS_CODE)),
   verdictsEntry([xdr.ScVal.scvSymbol("Admin")]),
   verdictsEntry([xdr.ScVal.scvSymbol("Verifier"), new Address(VERIFIER).toScVal()]),
   ...CASES.flatMap(({ id, hash }: { id: string; hash: string }) => [parse(instanceKey(id)), parse(codeKey(hash)), parse(verdictKey(hash))]),

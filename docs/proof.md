@@ -19,10 +19,24 @@ The contract, its code and every transaction below are on Stellar testnet. Compa
   2. Local Docker rebuild via `pnpm worker:rebuild --check cmxwf56dt0006mff1eapd908n` (callback accepted over the signed endpoint).
   3. GitHub `rebuild.yml` run [50690643191](https://github.com/Cage4D/Proofmark/actions/runs/50690643191) (`rebuild-result` artifact: `PASSED`, original = rebuilt).
   4. GitHub `rebuild.yml` run [51442085605](https://github.com/Cage4D/Proofmark/actions/runs/51442085605) on 23 Dec 2026 (`check=cmy0n8ltl0009iv3gkiw042bk`, `wasm=e866b142…e384f6`), dispatched by the hosted API and applied by its rebuild poller (`PASSED`, original = rebuilt). This run produced the 23 Dec on-chain `MATCHED` record below.
-- **Verdicts recorded on-chain in `proofmark-verdicts`:**
+- **Earlier verdicts, recorded in the verdict contract we used until 26 Dec 2026:**
   - `ATTESTED` first, once the GitHub attestation was found: tx `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89` (ledger 6356426).
   - `MATCHED` when the local rebuild callback arrived: tx `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc` (ledger 6356511). `verdicts.get(e866b142…e384f6, verifier)` stored level 2 with this transaction, with evidence URI `http://127.0.0.1:4000/v1/wasm/testnet/e866b142…e384f6` (local API URL).
   - `MATCHED` recorded again by the hosted API on 23 Dec 2026 after the GitHub rebuild run above: tx `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`. Its evidence URI is `https://proofmark-api-oahe.onrender.com/v1/wasm/testnet/e866b142…e384f6`.
+
+## `proofmark-verdicts`: rebuilt and matched
+
+The contract that holds our verdicts carries the same proof. It was deployed on 26 Dec 2026 and replaced an earlier one that had none.
+
+- **Contract:** `CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O`
+- **Wasm:** `f6a3e3644d902ba7701c9fb778d94e8492ead3286d241bb42c6ed8910b10b8b7`, 4,799 bytes, built in the same image as `orbit-vault`.
+- **Source archive:** <https://github.com/Cage4D/Proofmark/releases/download/verdicts-source/source.tar.gz>, SHA-256 `56c9f8e6655517ab6b629789313c3e95e5a2ebe42a69c2173c9bed8fdfab24bc`, from commit `aaa1a8f`.
+- **GitHub's signed build record:** [run 51904804061](https://github.com/Cage4D/Proofmark/actions/runs/51904804061)
+- **Rebuild that gave the identical hash:** [run 51905167107](https://github.com/Cage4D/Proofmark/actions/runs/51905167107)
+- **Verdict recorded:** [`43623b5b…694665`](https://stellar.expert/explorer/testnet/tx/43623b5bd43ec879681613293978e6b11062ab988da56f3cddd854a055694665)
+- **Keys:** its admin is `GAAZPH3MVIRFCA7BZ5UIBZLVPK6TF3EYQBMN4YKMPFVNOUWV5G35KK2T`, which only adds or removes verifiers. The API records with a different key, `GDJHDCVK5GLQUZ4YCCIDDMF3B4UH5NQIB4SBLKXZAAZP7BPJZJVQ5BJA`.
+
+All verdicts were recorded again on this contract: `orbit-vault` in [`e6374b33…de0a65`](https://stellar.expert/explorer/testnet/tx/e6374b3310528b573082c59867514d716324f29469e850bd2a26bdc363de0a65), the mismatch fixture in [`6e14efcf…7fc242`](https://stellar.expert/explorer/testnet/tx/6e14efcf26355e116574107ca20e0460206c0a46c8eba8246edbfdbf3f7fc242).
 
 ## The mismatch fixture
 
@@ -35,11 +49,11 @@ To exercise the failure path with the real pipeline (not a fake verdict), a deli
 
 ## IDs and transactions, older ones included
 
-- `proofmark-verdicts` contract: `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC` (wasm `51421e05…c553e`)
+- Verdict contract used until 26 Dec 2026, with no build proof: `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC` (wasm `51421e05…c553e`)
 - `orbit-vault` contract: `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` (wasm `e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`)
 - `orbit-vault-copycat` contract: `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` (wasm `2839a055…147b80`)
 - Demo USDC SAC: `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX`
-- Verifier allowlist tx (`add_verifier`): `2233fae3173aa5c9910d9184dca9925ba81a518db9644bb377fbedad0b61971f`
+- Its verifier allowlist tx (`add_verifier`): `2233fae3173aa5c9910d9184dca9925ba81a518db9644bb377fbedad0b61971f`
 - Verdict record tx (`orbit-vault`, `MATCHED`, 23 Dec: `5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81`, recorded 23 Dec 2026 by the hosted API after the rebuild poller applied the GitHub run result). Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one
 - Verdict record tx (`orbit-vault`, `ATTESTED`, intermediate — superseded): `17ca5ff45e83418dead4db9533e81e6a80564553ad5b123f87917019b8a66e89`
 - Verdict record tx (`orbit-vault`, `MATCHED`, 20 Dec, superseded): `bbccf21f5731b083813f6c40941cbbe8e8c1c58a5b21d63213397057eade01cc`

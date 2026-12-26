@@ -13,7 +13,7 @@ Two vaults on testnet ask for the same 10 USDC deposit. One of them quietly keep
 node scripts/check-chain.mjs
 ```
 
-No install, no keys, no Docker, and it doesn't call our API. It reads Stellar testnet directly and checks that `orbit-vault` runs the code we say, hashes that code again on your machine, and reads the verdicts recorded on-chain: one **Rebuilt and matched**, one **Does not match its source**. Needs Node 22.12 or newer.
+No install, no keys, no Docker, and it doesn't call our API. It reads Stellar testnet directly and checks that `orbit-vault` and our verdict contract run the code we say, hashes that code again on your machine, and reads the verdicts recorded on-chain: two **Rebuilt and matched**, one **Does not match its source**. Needs Node 22.12 or newer.
 
 To check that the evidence our API publishes is what we recorded on-chain: `node scripts/check-evidence.mjs`
 
@@ -79,8 +79,7 @@ On mainnet, we took 12 moments across the week before 26 Dec 2026 and found 49 d
 As of 26 Dec 2026:
 
 - **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
-- **Our verdict contract isn't verified itself.** `proofmark-verdicts` was deployed before we had the proof workflow, so its own page says **Not verified**. Its source and tests are in `contracts/verdicts`.
-- **One key does several jobs.** On testnet the same key administers the verdict contract, records verdicts and issues Demo USDC.
+- **One key does two jobs.** On testnet the same key records verdicts and issues Demo USDC. The verdict contract's admin is a separate key that the API never holds.
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
 - **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
 
@@ -114,7 +113,7 @@ Then add our public testnet contract IDs, so that searching for `orbit-vault` by
 
 ```sh
 cat >> apps/api/.env <<'EOF'
-VERDICTS_CONTRACT_ID=CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC
+VERDICTS_CONTRACT_ID=CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O
 DEMO_VAULT_ID=CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN
 DEMO_COPYCAT_ID=CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV
 DEMO_TOKEN_ID=CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX
@@ -185,10 +184,11 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 |---|---|
 | `orbit-vault` | `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` |
 | `orbit-vault-copycat` | `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` |
-| `proofmark-verdicts` | `CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC` |
+| `proofmark-verdicts` | `CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O` |
 | Demo USDC | `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX` |
-| **Rebuilt and matched** recorded for `orbit-vault`, 23 Dec 2026 | [`5f3d65f0…95ea81`](https://stellar.expert/explorer/testnet/tx/5f3d65f0c35c3df1ca47cd9b45461789bbbf0e66f0fc5e85a0ddb817be95ea81) |
-| **Does not match its source** recorded for our test fixture | [`a06bffe6…4f14a4`](https://stellar.expert/explorer/testnet/tx/a06bffe69d83756e5fa329fda4c3e6ab91518f15e9407271f4c49eba0d4f14a4) |
+| **Rebuilt and matched** recorded for `orbit-vault`, 26 Dec 2026 | [`e6374b33…de0a65`](https://stellar.expert/explorer/testnet/tx/e6374b3310528b573082c59867514d716324f29469e850bd2a26bdc363de0a65) |
+| **Rebuilt and matched** recorded for `proofmark-verdicts` itself | [`43623b5b…694665`](https://stellar.expert/explorer/testnet/tx/43623b5bd43ec879681613293978e6b11062ab988da56f3cddd854a055694665) |
+| **Does not match its source** recorded for our test fixture | [`6e14efcf…7fc242`](https://stellar.expert/explorer/testnet/tx/6e14efcf26355e116574107ca20e0460206c0a46c8eba8246edbfdbf3f7fc242) |
 | 10 USDC deposited on the live demo after the Guard passed it | [`f2eaaf0c…caf3e0`](https://stellar.expert/explorer/testnet/tx/f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0) |
 
 The copycat has no deposit from us here: the Guard flagged it and we pressed **Don't sign**. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one.

@@ -12,7 +12,7 @@ export const ORBIT_VAULT = {
   workflow: "release-orbit-vault.yml",
   workflowRun: "50688281055",
   workflowRunUrl: `${GITHUB_REPO}/actions/runs/50688281055`,
-  verdictContractShort: "CDF3…JVIC",
-  verdictTxShort: "tx 5f3d…ea81",
-  verdictLedger: "Ledger 6,407,735",
+  verdictContractShort: "CAYS…I67O",
+  verdictTxShort: "tx e637…0a65",
+  verdictLedger: "Ledger 6,448,158",
 } as const;
