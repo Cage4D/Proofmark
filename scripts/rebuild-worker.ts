@@ -11,7 +11,8 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import dotenv from "dotenv";
-import { postRebuildCallback, runRebuild } from "./rebuild";
+import { runRebuild } from "./rebuild";
+import { postRebuildCallback } from "./rebuild-callback";
 
 const ROOT = resolve(__dirname, "..");
 
@@ -74,7 +75,7 @@ async function main() {
 
     await prisma.checkRun.update({
       where: { id: checkId },
-      data: { status: "RUNNING", startedAt: new Date(), summary: "Rebuilding from source in the pinned image.", error: null } as any,
+      data: { status: "RUNNING", startedAt: new Date(), summary: "Rebuilding from source in the pinned image.", error: null },
     });
     console.log(`Rebuilding ${check.wasmHash} (${check.network}) for check ${checkId}…`);
 

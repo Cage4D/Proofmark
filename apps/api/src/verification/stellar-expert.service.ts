@@ -3,6 +3,7 @@ import type { CheckStatus, Network } from "@proofmark/shared";
 
 const STELLAR_EXPERT_API_BASE = "https://api.stellar.expert/explorer";
 const USER_AGENT = "proofmark";
+const TIMEOUT_MS = 8000;
 
 type StellarExpertContractResponse = {
   validation?: {
@@ -30,6 +31,7 @@ export class StellarExpertService {
     try {
       const response = await fetch(`${STELLAR_EXPERT_API_BASE}/${host}/contract/${contractId}`, {
         headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) {
         return {

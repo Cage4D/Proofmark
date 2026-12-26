@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
-import { ApiError, type ApiErrorCode } from "./api-error";
+import { ApiError, type ApiErrorCode, RateLimitedError } from "./api-error";
 
 const STATUS_TO_ERROR_CODE: Partial<Record<number, ApiErrorCode>> = {
   400: "BAD_REQUEST",
@@ -16,6 +16,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof ApiError) {
+      if (exception instanceof RateLimitedError) res.setHeader("Retry-After", exception.retryAfterSeconds);
       return res.status(exception.status).json({
         error: {
           code: exception.code,

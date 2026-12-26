@@ -1,11 +1,9 @@
-import { createHmac } from "crypto";
+import { createHash } from "crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { StellarService } from "../stellar/stellar.service";
-import type { GithubAttestationService } from "./github-attestation.service";
 import { RebuildDispatcherService } from "./rebuild-dispatcher.service";
-import type { StellarExpertService } from "./stellar-expert.service";
-import { VerificationService } from "./verification.service";
+import { createVerification } from "./create-verification";
 
 const CONTRACT = "C" + "A".repeat(55);
 const WASM = "e".repeat(64);
@@ -71,13 +69,13 @@ function createMocks(overrides: {
   };
 
   const dispatcher = new RebuildDispatcherService(prisma as unknown as PrismaService);
-  const service = new VerificationService(
-    prisma as unknown as PrismaService,
-    stellar as unknown as StellarService,
-    github as unknown as GithubAttestationService,
-    stellarExpert as unknown as StellarExpertService,
+  const service = createVerification({
+    prisma: prisma as unknown as PrismaService,
+    stellar: stellar as unknown as StellarService,
+    github,
+    stellarExpert,
     dispatcher,
-  );
+  });
 
   return { prisma, stellar, github, stellarExpert, dispatcher, service };
 }
@@ -226,9 +224,11 @@ function withHistory(rows: { checks?: Row[]; verdicts?: Row[] }) {
       }
       return value === want;
     });
-  const newest = (table: Row[]) => async ({ where }: { where: Row }) => table.filter((r) => matches(r, where)).at(-1) ?? null;
-  mocks.prisma.checkRun.findFirst.mockImplementation(newest(checks));
-  mocks.prisma.verdict.findFirst.mockImplementation(newest(verdicts));
+  // Rows are added in time order, so the newest match is last.
+  const first = (table: Row[]) => async ({ where, orderBy }: { where: Row; orderBy?: Record<string, "asc" | "desc"> }) =>
+    table.filter((r) => matches(r, where)).at(Object.values(orderBy ?? {})[0] === "asc" ? 0 : -1) ?? null;
+  mocks.prisma.checkRun.findFirst.mockImplementation(first(checks));
+  mocks.prisma.verdict.findFirst.mockImplementation(first(verdicts));
   mocks.prisma.checkRun.create.mockImplementation(async ({ data }: { data: Row }) => {
     const row = { id: `chk_${checks.length}`, createdAt: new Date(), ...data };
     checks.push(row);
@@ -280,7 +280,7 @@ describe("Check again on an old result", () => {
       checks: [past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE })],
       verdicts: [verdictRow("MATCHED")],
     });
-    stellar.readVerdict.mockResolvedValue({ level: "MATCHED", evidenceUri: "http://elsewhere.example/v1/wasm" } as never);
+    stellar.readVerdict.mockResolvedValue({ level: "MATCHED", evidenceUri: "http://elsewhere.example/v1/wasm" });
     await service.verifyContract("testnet", CONTRACT);
     expect(stellar.recordVerdict).toHaveBeenCalledOnce();
   });
@@ -370,20 +370,38 @@ describe("VerificationService.handleRebuildCallback", () => {
     );
   });
 
-  it("validates HMAC signatures using constant-time comparison", () => {
-    const secret = "test-callback-secret";
-    const originalSecret = process.env.REBUILD_CALLBACK_SECRET;
-    process.env.REBUILD_CALLBACK_SECRET = secret;
-    // Direct test against RebuildDispatcherService.verifyCallbackSignature
-    const { dispatcher } = createMocks();
-    const payload = { checkId: "chk_sig", status: "PASSED" as const };
-    const goodSig = createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
+  it("keeps the verdict when a rebuild couldn't finish", async () => {
+    const { service, checks, prisma } = withHistory({
+      checks: [past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE }), past("SEP58_REBUILD", "QUEUED")],
+      verdicts: [verdictRow("MATCHED")],
+    });
+    checks[1].id = "chk_retry";
+    prisma.checkRun.findUnique.mockResolvedValue(checks[1]);
+    prisma.checkRun.update.mockImplementation((async ({ data }: { data: Row }) => Object.assign(checks[1], data)) as never);
 
-    // Note: config.ts caches env() on first load; verify behavior when secret is configured
-    if (originalSecret === undefined) delete process.env.REBUILD_CALLBACK_SECRET;
-    else process.env.REBUILD_CALLBACK_SECRET = originalSecret;
+    await service.handleRebuildCallback({ checkId: "chk_retry", status: "ERROR", log: "docker pull failed" }, null, { trusted: true });
 
-    expect(goodSig).toMatch(/^[0-9a-f]{64}$/);
-    expect(typeof dispatcher.verifyCallbackSignature).toBe("function");
+    expect(checks[1]).toMatchObject({ status: "ERROR", error: "docker pull failed" });
+    expect((await service.getContractDetail("testnet", CONTRACT)).verdict.level).toBe("MATCHED");
+  });
+});
+
+describe("the evidence behind an on-chain record", () => {
+  it("is published exactly as it was hashed, even after later checks", async () => {
+    const { service, stellar, github, prisma } = withHistory({
+      checks: [past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE })],
+    });
+    prisma.contract.findMany.mockResolvedValue([]);
+    await service.getContractDetail("testnet", CONTRACT);
+    const [, , recordedHash] = stellar.recordVerdict.mock.calls[0];
+
+    // A later check with a different outcome for GitHub's record, but the same level.
+    github.verify.mockResolvedValue({ status: "PASSED", summary: "Signed.", details: {} });
+    await service.verifyContract("testnet", CONTRACT);
+    expect(stellar.recordVerdict).toHaveBeenCalledOnce();
+
+    const { evidence } = await service.getWasmDetail("testnet", WASM);
+    expect(evidence?.sha256).toBe(recordedHash);
+    expect(createHash("sha256").update(evidence!.document).digest("hex")).toBe(recordedHash);
   });
 });

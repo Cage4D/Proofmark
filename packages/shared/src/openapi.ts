@@ -80,45 +80,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get code fingerprint details */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    network: "testnet";
-                    hash: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description WASM/code fingerprint detail */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                wasm: components["schemas"]["WasmInfo"];
-                                verdict: components["schemas"]["Verdict"];
-                                checks: components["schemas"]["Check"][];
-                                contracts: components["schemas"]["ContractInfo"][];
-                            };
-                        };
-                    };
-                };
-                /** @description Not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
+        get: operations["getWasm"];
         put?: never;
         post?: never;
         delete?: never;
@@ -257,6 +219,23 @@ export interface paths {
         get: operations["getBadge"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reseed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the seed checks again (operators only) */
+        post: operations["reseed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -406,6 +385,12 @@ export interface components {
             sharedWith?: components["schemas"]["ContractInfo"][];
             previousCode?: components["schemas"]["PreviousCode"] | null;
         };
+        /** @description What was hashed into the on-chain record. The SHA-256 of `document` is the record's `evidence_sha256`. */
+        RecordedEvidence: {
+            document: string;
+            sha256: string;
+            txHash: string;
+        };
         LookupResult: {
             /** @enum {string} */
             kind: "contract" | "wasm" | "many" | "not_found" | "invalid";
@@ -484,7 +469,19 @@ export interface components {
             latestLedger: number | null;
         };
     };
-    responses: never;
+    responses: {
+        /** @description Too many requests from this address. */
+        RateLimited: {
+            headers: {
+                /** @description Seconds until you may try again. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+    };
     parameters: {
         Network: components["schemas"]["Network"];
         /** @description Contract ID (C...) or 32-byte hex wasm hash. */
@@ -562,6 +559,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
     getContract: {
@@ -597,6 +595,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
     verifyContract: {
@@ -661,8 +660,40 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Rate limited. */
-            429: {
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWasm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                network: components["schemas"]["Network"];
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WASM/code fingerprint detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            wasm: components["schemas"]["WasmInfo"];
+                            verdict: components["schemas"]["Verdict"];
+                            checks: components["schemas"]["Check"][];
+                            contracts: components["schemas"]["ContractInfo"][];
+                            evidence?: components["schemas"]["RecordedEvidence"] | null;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -670,6 +701,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
     getStats: {
@@ -827,6 +859,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            429: components["responses"]["RateLimited"];
             /** @description RPC down. */
             503: {
                 headers: {
@@ -910,6 +943,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
     demoFund: {
@@ -952,6 +986,7 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["RateLimited"];
             /** @description Funding unavailable. */
             503: {
                 headers: {
@@ -1080,6 +1115,41 @@ export interface operations {
                 };
                 content: {
                     "image/svg+xml": string;
+                };
+            };
+        };
+    };
+    reseed: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-admin-token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            ok: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

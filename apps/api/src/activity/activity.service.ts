@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { ActivityItem, Decision, Level, Network } from "@proofmark/shared";
+import type { ActivityItem } from "@proofmark/shared";
 import { PrismaService } from "../prisma/prisma.service";
 
 const MIN_ACTIVITY_LIMIT = 1;
@@ -23,10 +23,10 @@ export class ActivityService {
       items.push({
         type: "check",
         at: verdict.checkedAt.toISOString(),
-        network: verdict.network as Network,
+        network: verdict.network,
         contractId: verdict.contractId,
         displayName: verdict.contract?.displayName ?? null,
-        level: verdict.level as Level,
+        level: verdict.level,
       });
     }
     for (const guard of guards) {
@@ -34,8 +34,8 @@ export class ActivityService {
       items.push({
         type: "guard",
         at: guard.createdAt.toISOString(),
-        network: guard.network as Network,
-        decision: guard.decision as Decision,
+        network: guard.network,
+        decision: guard.decision,
         contractCount: contracts.length,
         txHash: guard.txHash ?? null,
       });

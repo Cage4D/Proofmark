@@ -19,13 +19,14 @@
  *   pnpm worker:rebuild --check <checkId>
  */
 import { spawnSync } from "node:child_process";
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { parseContractMeta, parseMetaEntriesFromWasm } from "../apps/api/src/domain/meta";
 import { buildInvocationArgs, isMultiArchManifest, pickBuiltWasm, replayMetaEntries, validateSep58 } from "../apps/api/src/domain/sep58";
+import { postRebuildCallback, type RebuildStatus } from "./rebuild-callback";
 
 const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 const MAINNET_RPC = "https://mainnet.sorobanrpc.com";
@@ -34,8 +35,6 @@ const STEP_TIMEOUT_MS = 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const MAX_LOG_LINES = 200;
 const MAX_LOG_LINE_LENGTH = 500;
-
-export type RebuildStatus = "PASSED" | "FAILED" | "ERROR";
 
 export type RebuildResult = {
   status: RebuildStatus;
@@ -356,38 +355,6 @@ function listFiles(root: string): string[] {
   };
   walk(root, "");
   return out;
-}
-
-export type RebuildCallbackPayload = {
-  checkId: string;
-  status: RebuildStatus;
-  originalHash: string;
-  rebuiltHash?: string;
-  image?: string;
-  sourceSha256?: string;
-  sourceUri?: string;
-  runUrl?: string;
-  log?: string;
-};
-
-export async function postRebuildCallback(callbackUrl: string, secret: string, payload: RebuildCallbackPayload): Promise<void> {
-  // Only defined string fields are sent, in this key order, and the signature
-  // covers the exact serialized body (the API re-serializes the parsed body).
-  const body: Record<string, string> = {};
-  for (const key of ["checkId", "status", "originalHash", "rebuiltHash", "image", "sourceSha256", "sourceUri", "runUrl", "log"] as const) {
-    const value = payload[key];
-    if (typeof value === "string") body[key] = value;
-  }
-  const text = JSON.stringify(body);
-  const signature = createHmac("sha256", secret).update(text).digest("hex");
-  const res = await fetch(callbackUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-proofmark-signature": signature },
-    body: text,
-  });
-  if (!res.ok) {
-    throw new Error(`callback failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
-  }
 }
 
 function parseArgs(argv: string[]): Record<string, string> {

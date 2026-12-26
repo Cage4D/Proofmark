@@ -1,5 +1,5 @@
 import { Prisma, type CheckRun, type Contract, type Verdict as PrismaVerdict, type Wasm } from "@prisma/client";
-import type { Check, ContractInfo, Level, Network, Verdict, WasmInfo } from "@proofmark/shared";
+import type { Check, ContractInfo, Verdict, WasmInfo } from "@proofmark/shared";
 import { levelLabel, staleness } from "../domain/verdict";
 
 export function isJsonRecord(value: unknown): value is Record<string, unknown> {
@@ -15,13 +15,13 @@ export function toInputJson(value: unknown): Prisma.InputJsonValue {
 }
 
 export function toNullableInputJson(value: unknown): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput {
-  return value === null || value === undefined ? Prisma.DbNull : (value as Prisma.InputJsonValue);
+  return value === null || value === undefined ? Prisma.DbNull : value;
 }
 
 export function toContractInfo(contract: Pick<Contract, "contractId" | "network" | "wasmHash" | "displayName" | "registry" | "isBuiltIn">): ContractInfo {
   return {
     id: contract.contractId,
-    network: contract.network as Network,
+    network: contract.network,
     wasmHash: contract.wasmHash ?? null,
     displayName: contract.displayName ?? null,
     registry: asRecord(contract.registry),
@@ -58,7 +58,7 @@ export function toVerdict(
   row: Pick<PrismaVerdict, "level" | "reason" | "checkedAt" | "onchainTxHash">,
 ): Verdict {
   const checkedAt = row.checkedAt instanceof Date ? row.checkedAt : new Date(row.checkedAt);
-  const level = row.level as Level;
+  const level = row.level;
   return {
     level,
     label: levelLabel(level),

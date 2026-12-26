@@ -19,3 +19,12 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+export class RateLimitedError extends ApiError {
+  readonly retryAfterSeconds: number;
+
+  constructor(message: string, waitMs: number) {
+    super(429, "RATE_LIMITED", message);
+    this.retryAfterSeconds = Math.ceil(waitMs / 1000);
+  }
+}

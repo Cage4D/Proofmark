@@ -92,6 +92,15 @@ function recordedLevel(entry) {
   return at < 0 ? null : readU32(entry, at);
 }
 
+/** The verdict recorded on-chain for this code, or null. */
+export async function readRecord(hash) {
+  const { entries } = await readLedger([verdictKey(hash)]);
+  if (!entries?.length) return null;
+  const entry = fromBase64(entries[0].xdr);
+  const at = after(entry, [...symbol("evidence_sha256"), ...u32(13), ...u32(32)]);
+  return { level: recordedLevel(entry), evidenceSha256: at < 0 ? null : hex(entry.slice(at, at + 32)) };
+}
+
 export async function checkCase({ name, id, hash, level }) {
   const keys = [instanceKey(id), codeKey(hash), verdictKey(hash)];
   const { entries, latestLedger } = await readLedger(keys);

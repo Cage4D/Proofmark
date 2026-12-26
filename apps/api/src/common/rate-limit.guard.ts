@@ -11,7 +11,7 @@ import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
 import { type Observable, tap } from "rxjs";
 import { env } from "../config";
-import { ApiError } from "./api-error";
+import { RateLimitedError } from "./api-error";
 
 export const RATE_LIMIT_KEY = "proofmark:rate_limit";
 
@@ -36,8 +36,10 @@ type BucketEntry = {
 export class RateLimitStore {
   private readonly buckets = new Map<string, BucketEntry>();
 
-  isLimited(key: string, now: number, windowMs: number, limit: number): boolean {
-    return this.pruneHits(key, now, windowMs).length >= limit;
+  /** How long until this key may try again. Zero when it is under its limit. */
+  waitMs(key: string, now: number, windowMs: number, limit: number): number {
+    const hits = this.pruneHits(key, now, windowMs);
+    return hits.length < limit ? 0 : hits[hits.length - limit] + windowMs - now;
   }
 
   recordHit(key: string, now: number, windowMs: number): void {
@@ -87,21 +89,17 @@ export class RateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
     const now = Date.now();
     const ip = extractClientIp(req);
-    const message = options.message ?? "Too many requests. Try again in a minute.";
+    const refuseIfLimited = (key: string, limit: number) => {
+      const waitMs = this.store.waitMs(key, now, options.windowMs, limit);
+      if (waitMs > 0) throw new RateLimitedError(options.message ?? "Too many requests. Try again in a minute.", waitMs);
+    };
 
     const ipKey = `${options.bucket}:ip:${ip}`;
-    if (this.store.isLimited(ipKey, now, options.windowMs, options.limit)) {
-      throw new ApiError(429, "RATE_LIMITED", message);
-    }
+    refuseIfLimited(ipKey, options.limit);
 
     if (options.perAddressLimit !== undefined) {
       const address = extractBodyAddress(req.body);
-      if (address) {
-        const addrKey = `${options.bucket}:addr:${address}`;
-        if (this.store.isLimited(addrKey, now, options.windowMs, options.perAddressLimit)) {
-          throw new ApiError(429, "RATE_LIMITED", message);
-        }
-      }
+      if (address) refuseIfLimited(`${options.bucket}:addr:${address}`, options.perAddressLimit);
     }
 
     // Always count the IP attempt immediately; per-address quota is recorded

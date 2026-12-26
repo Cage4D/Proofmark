@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { CheckRun } from "@prisma/client";
 import type { CheckMethod, CheckStatus, Network } from "@proofmark/shared";
 import { isDeepStrictEqual } from "node:util";
 import { ApiError } from "../common/api-error";
@@ -28,10 +29,6 @@ export class CheckRunnerService {
     private readonly verdictStore: VerdictStoreService,
   ) {}
 
-  isFresh(finishedAt: Date): boolean {
-    return Date.now() - finishedAt.getTime() < STALENESS_WINDOW_MS;
-  }
-
   findActiveCheck(network: Network, wasmHash: string) {
     return this.prisma.checkRun.findFirst({
       where: {
@@ -40,20 +37,6 @@ export class CheckRunnerService {
         status: { in: ["QUEUED", "RUNNING"] },
         createdAt: { gte: new Date(Date.now() - LOST_CHECK_MS) },
       },
-    });
-  }
-
-  findLastFinishedRebuild(network: Network, wasmHash: string) {
-    return this.prisma.checkRun.findFirst({
-      where: { network, wasmHash, method: "SEP58_REBUILD", status: { in: ["PASSED", "FAILED"] } },
-      orderBy: { createdAt: "desc" },
-    });
-  }
-
-  findLatestCheckRun(network: Network, wasmHash: string) {
-    return this.prisma.checkRun.findFirst({
-      where: { network, wasmHash },
-      orderBy: { createdAt: "desc" },
     });
   }
 
@@ -149,27 +132,17 @@ export class CheckRunnerService {
     }
 
     const existing = await this.verdictStore.latestCheck(network, wasmHash, "SEP58_REBUILD");
-    const waiting = existing?.status === "QUEUED" || existing?.status === "RUNNING";
-    if (waiting && !olderThan(existing!.createdAt, LOST_CHECK_MS)) return;
+    if (existing && !needsRebuild(existing, forceRebuild)) return;
 
-    const shouldQueue =
-      forceRebuild || !existing || waiting || (existing.status === "ERROR" && olderThan(existing.createdAt, RETRY_AFTER_MS));
-    const stillFresh =
-      Boolean(existing?.finishedAt) &&
-      this.isFresh(existing!.finishedAt!) &&
-      (existing!.status === "PASSED" || existing!.status === "FAILED");
-
-    if (shouldQueue && !stillFresh) {
-      if (await this.isRebuildQueueFull()) {
-        await this.createCheck(network, wasmHash, "SEP58_REBUILD", "ERROR", QUEUE_FULL, {}, true);
-        return;
-      }
-      const check = await this.createCheck(network, wasmHash, "SEP58_REBUILD", "QUEUED", "Rebuild queued.", {
-        sourceRepo,
-        contractId,
-      });
-      await this.rebuildDispatcher.dispatch(check.id, network, wasmHash, contractId);
+    if (await this.isRebuildQueueFull()) {
+      await this.createCheck(network, wasmHash, "SEP58_REBUILD", "ERROR", QUEUE_FULL, {}, true);
+      return;
     }
+    const check = await this.createCheck(network, wasmHash, "SEP58_REBUILD", "QUEUED", "Rebuild queued.", {
+      sourceRepo,
+      contractId,
+    });
+    await this.rebuildDispatcher.dispatch(check.id, network, wasmHash, contractId);
   }
 
   private async isRebuildQueueFull(): Promise<boolean> {
@@ -225,6 +198,22 @@ export class CheckRunnerService {
         finishedAt: finished ? new Date() : null,
       },
     });
+  }
+}
+
+/** Whether to rebuild again, given the last rebuild. `asked` means someone pressed Check again. */
+function needsRebuild(last: CheckRun, asked: boolean): boolean {
+  switch (last.status) {
+    case "QUEUED":
+    case "RUNNING":
+      return olderThan(last.createdAt, LOST_CHECK_MS);
+    case "PASSED":
+    case "FAILED":
+      return asked && (!last.finishedAt || olderThan(last.finishedAt, STALENESS_WINDOW_MS));
+    case "ERROR":
+      return asked || olderThan(last.createdAt, RETRY_AFTER_MS);
+    default:
+      return asked;
   }
 }
 

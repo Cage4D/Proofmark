@@ -55,6 +55,7 @@ export class ContractDetailService {
       verdict,
       checks: checks.map(toCheck),
       contracts: contracts.map(toContractInfo),
+      evidence: await this.verdictStore.recordedEvidence(network, wasm.hash),
     };
   }
 }

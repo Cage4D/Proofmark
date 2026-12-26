@@ -36,6 +36,19 @@ components:
         type: string
         minLength: 1
       description: Contract ID (C...) or 32-byte hex wasm hash.
+  responses:
+    RateLimited:
+      description: Too many requests from this address.
+      headers:
+        Retry-After:
+          description: Seconds until you may try again.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
   schemas:
     DemoContract:
       type: object
@@ -240,6 +253,18 @@ components:
           allOf:
             - $ref: '#/components/schemas/PreviousCode'
           nullable: true
+
+    RecordedEvidence:
+      type: object
+      description: What was hashed into the on-chain record. The SHA-256 of `document` is the record's `evidence_sha256`.
+      required: [document, sha256, txHash]
+      properties:
+        document:
+          type: string
+        sha256:
+          type: string
+        txHash:
+          type: string
 
     LookupResult:
       type: object
@@ -496,6 +521,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/contracts/{network}/{id}:
     get:
@@ -620,6 +647,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/contracts/{network}/{id}/verify:
     post:
@@ -673,20 +702,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '429':
-          description: Rate limited.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
+          $ref: '#/components/responses/RateLimited'
 
   /v1/wasm/{network}/{hash}:
     get:
+      tags: [contracts]
+      operationId: getWasm
       summary: Get code fingerprint details
       parameters:
         - name: network
           in: path
           required: true
-          schema: { type: string, enum: [testnet] }
+          schema:
+            $ref: '#/components/schemas/Network'
         - name: hash
           in: path
           required: true
@@ -714,12 +742,18 @@ paths:
                       contracts:
                         type: array
                         items: { $ref: "#/components/schemas/ContractInfo" }
+                      evidence:
+                        allOf:
+                          - $ref: "#/components/schemas/RecordedEvidence"
+                        nullable: true
         "404":
           description: Not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/stats:
     get:
@@ -913,6 +947,8 @@ paths:
                 error:
                   code: RPC_DOWN
                   message: "Stellar testnet isn't answering right now. Try again in a minute."
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/guard/inspections/{id}/submitted:
     post:
@@ -971,6 +1007,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/demo/fund:
     post:
@@ -1018,6 +1056,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /v1/demo/config:
     get:
@@ -1129,3 +1169,37 @@ paths:
             image/svg+xml:
               schema:
                 type: string
+
+  /v1/admin/reseed:
+    post:
+      tags: [internal]
+      operationId: reseed
+      summary: Run the seed checks again (operators only)
+      x-internal: true
+      parameters:
+        - name: x-admin-token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ok]
+                    properties:
+                      ok:
+                        type: boolean
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'

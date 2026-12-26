@@ -1,14 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { errorMessage } from "../common/error-utils";
-import { env } from "../config";
+import { githubFetch } from "../common/github";
 import { verifyAttestationSignature } from "./attestation-signature";
 
-const GITHUB_API_BASE = "https://api.github.com";
 const SLSA_PROVENANCE = "https://slsa.dev/provenance/v1";
 const MAX_RECORDS = 10;
 const GITHUB_REPO_PATTERN = /^github:([^/]+)\/([^/]+)$/;
 const SHORT_COMMIT_LENGTH = 7;
-const USER_AGENT = "proofmark";
 
 export type AttestationResult = {
   status: "PASSED" | "FAILED" | "NOT_APPLICABLE" | "ERROR";
@@ -132,13 +130,10 @@ export class GithubAttestationService {
 }
 
 async function fetchRecords(owner: string, repo: string, wasmHash: string): Promise<Response> {
-  const url = `${GITHUB_API_BASE}/repos/${owner}/${repo}/attestations/sha256:${wasmHash}`;
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": USER_AGENT };
-  const token = env().GITHUB_TOKEN;
-  if (!token) return fetch(url, { headers });
-  const response = await fetch(url, { headers: { ...headers, Authorization: `Bearer ${token}` } });
+  const path = `/repos/${owner}/${repo}/attestations/sha256:${wasmHash}`;
+  const response = await githubFetch(path);
   // These records are public. An expired token shouldn't stop us from reading them.
-  return response.status === 401 ? fetch(url, { headers }) : response;
+  return response.status === 401 ? githubFetch(path, { anonymous: true }) : response;
 }
 
 /** Null means the record is about something else (another kind of statement) and can be skipped. */

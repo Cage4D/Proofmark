@@ -308,7 +308,7 @@ class TestRateLimitModule {}
 async function dispatchPost(
   app: NestExpressApplication,
   opts: { url?: string; remoteAddress: string; forwardedFor?: string; body?: Record<string, unknown> },
-): Promise<{ status: number; body: Record<string, unknown> }> {
+): Promise<{ status: number; headers: Record<string, unknown>; body: Record<string, unknown> }> {
   const expressApp = app.getHttpAdapter().getInstance();
   const socketStream = new PassThrough();
   const socket = Object.assign(socketStream, {
@@ -340,7 +340,7 @@ async function dispatchPost(
       const sep = raw.indexOf("\r\n\r\n");
       const text = sep >= 0 ? raw.slice(sep + 4) : raw;
       const body = text.trim() ? (JSON.parse(text) as Record<string, unknown>) : {};
-      resolve({ status: res.statusCode, body });
+      resolve({ status: res.statusCode, headers: res.getHeaders(), body });
     });
 
     expressApp(req, res);
@@ -368,6 +368,8 @@ describe("RateLimitGuard + RateLimitInterceptor HTTP integration", () => {
       expect(r2.status).toBe(201);
       expect(r3.status).toBe(429);
       expect(r3.body).toMatchObject({ error: { code: "RATE_LIMITED" } });
+      expect(Number(r3.headers["retry-after"])).toBeGreaterThan(0);
+      expect(Number(r3.headers["retry-after"])).toBeLessThanOrEqual(60);
     } finally {
       await app.close();
     }

@@ -2,8 +2,10 @@ import { Injectable } from "@nestjs/common";
 import type { Network, TokenMove } from "@proofmark/shared";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { ApiError } from "../common/api-error";
+import { inAccountOrder } from "../common/account-queue";
 import { errorMessage } from "../common/error-utils";
 import { env } from "../config";
+import { isContractId } from "../domain/hash";
 import { readTokenMoves } from "../domain/token-moves";
 
 // Stellar Registry defaults (stellar-registry-build 0.3.1, verified_contract_id).
@@ -19,11 +21,10 @@ const DUMMY_SIM_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAW
 const RPC_TIMEOUT_MS = 8000;
 const SIM_BASE_FEE = "100";
 const NO_CONTRACT_CALL = "Proofmark checks Soroban contract calls. This transaction has none.";
-const REGISTRY_SIM_TIMEOUT_SECONDS = 30;
+const SIM_TIMEOUT_SECONDS = 30;
 const RECORD_TX_TIMEOUT_SECONDS = 60;
 const RECORD_POLL_ATTEMPTS = 30;
 const RECORD_POLL_INTERVAL_MS = 1000;
-const CONTRACT_ID_LENGTH = 56;
 const WASM_HASH_PATTERN = /^[0-9a-f]{64}$/;
 
 const VERDICT_LEVEL_CODE = {
@@ -125,7 +126,7 @@ export class StellarService {
       if (ops.length !== 1 || ops[0].type !== "invokeHostFunction") {
         throw new ApiError(400, "INVALID_TX", NO_CONTRACT_CALL);
       }
-      const invoked = extractInvokedContractId(ops[0] as StellarSdk.Operation.InvokeHostFunction);
+      const invoked = extractInvokedContractId(ops[0]);
       if (!invoked) {
         throw new ApiError(
           400,
@@ -175,38 +176,19 @@ export class StellarService {
    * simulating `fetch_contract_id(contract_name)` on the Registry contract.
    * Returns null when the name is not registered or the Registry is not configured.
    */
-  async registryLookup(name: string): Promise<{ contractId: string; checkedCompromised?: boolean } | null> {
+  async registryLookup(name: string): Promise<{ contractId: string } | null> {
     const cfg = env();
     const registryId =
       cfg.REGISTRY_CONTRACT_ID ??
       (cfg.STELLAR_NETWORK === "testnet" ? REGISTRY_DEFAULTS.testnet : REGISTRY_DEFAULTS.mainnet);
     if (!registryId) return null;
     try {
-      const server = this.server();
-      const registry = new StellarSdk.Contract(registryId);
-      const source = new StellarSdk.Account(DUMMY_SIM_SOURCE, "0");
       const candidates = name.includes("/") ? [name] : [name, `unverified/${name}`, `verified/${name}`];
       for (const candidate of candidates) {
-        const tx = new StellarSdk.TransactionBuilder(source, {
-          fee: SIM_BASE_FEE,
-          networkPassphrase: cfg.STELLAR_NETWORK_PASSPHRASE,
-        })
-          .addOperation(registry.call("fetch_contract_id", StellarSdk.nativeToScVal(candidate, { type: "string" })))
-          .setTimeout(REGISTRY_SIM_TIMEOUT_SECONDS)
-          .build();
-        const sim = await server.simulateTransaction(tx);
-        if (StellarSdk.rpc.Api.isSimulationError(sim)) continue;
-        const retval = (sim as { result?: { retval?: StellarSdk.xdr.ScVal } }).result?.retval;
-        if (!retval) continue;
-        let id: unknown;
-        try {
-          id = StellarSdk.scValToNative(retval);
-        } catch {
-          id = null;
-        }
-        if (typeof id === "string" && id.startsWith("C") && id.length === CONTRACT_ID_LENGTH) {
-          return { contractId: id };
-        }
+        const id = await this.callReadOnly(registryId, "fetch_contract_id", [
+          StellarSdk.nativeToScVal(candidate, { type: "string" }),
+        ]);
+        if (typeof id === "string" && isContractId(id)) return { contractId: id };
       }
       return null;
     } catch (error) {
@@ -231,44 +213,57 @@ export class StellarService {
     if (!WASM_HASH_PATTERN.test(wasmHash)) return null;
     this.assertNetwork(cfg.STELLAR_NETWORK, true);
     try {
-      const server = this.server();
-      const contract = new StellarSdk.Contract(cfg.VERDICTS_CONTRACT_ID);
-      const verifierKey = StellarSdk.Keypair.fromSecret(cfg.VERIFIER_SECRET);
-      const verifierAddr = verifierKey.publicKey();
-      const levelVal = StellarSdk.xdr.ScVal.scvU32(VERDICT_LEVEL_CODE[level]);
-      const account = await server.getAccount(verifierAddr);
-      const tx = new StellarSdk.TransactionBuilder(account, {
-        fee: StellarSdk.BASE_FEE,
-        networkPassphrase: cfg.STELLAR_NETWORK_PASSPHRASE,
-      })
-        .addOperation(
-          contract.call(
-            "record",
-            new StellarSdk.Address(verifierAddr).toScVal(),
-            StellarSdk.nativeToScVal(Buffer.from(wasmHash, "hex"), { type: "bytes" }),
-            levelVal,
-            StellarSdk.nativeToScVal(Buffer.from(evidenceSha256, "hex"), { type: "bytes" }),
-            StellarSdk.nativeToScVal(evidenceUri, { type: "string" }),
-          ),
-        )
-        .setTimeout(RECORD_TX_TIMEOUT_SECONDS)
-        .build();
-      const prepared = await server.prepareTransaction(tx);
-      prepared.sign(verifierKey);
-      const sent = await server.sendTransaction(prepared);
-      if (sent.status === "ERROR") throw new Error("sendTransaction returned ERROR");
-      const hash = sent.hash;
-      for (let attempt = 0; attempt < RECORD_POLL_ATTEMPTS; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, RECORD_POLL_INTERVAL_MS));
-        const res = await server.getTransaction(hash);
-        if (res.status === "SUCCESS") return hash;
-        if (res.status === "FAILED") throw new Error("record transaction failed");
-      }
-      return hash;
+      const verifier = StellarSdk.Keypair.fromSecret(cfg.VERIFIER_SECRET);
+      const call = new StellarSdk.Contract(cfg.VERDICTS_CONTRACT_ID).call(
+        "record",
+        new StellarSdk.Address(verifier.publicKey()).toScVal(),
+        StellarSdk.nativeToScVal(Buffer.from(wasmHash, "hex"), { type: "bytes" }),
+        StellarSdk.xdr.ScVal.scvU32(VERDICT_LEVEL_CODE[level]),
+        StellarSdk.nativeToScVal(Buffer.from(evidenceSha256, "hex"), { type: "bytes" }),
+        StellarSdk.nativeToScVal(evidenceUri, { type: "string" }),
+      );
+      return await inAccountOrder(verifier.publicKey(), () => this.signAndSend(verifier, call));
     } catch (error) {
       console.warn(`[proofmark] on-chain record skipped: ${errorMessage(error)}`);
       return null;
     }
+  }
+
+  /** Sends one operation and waits for it to land. Throws if the network refuses it. */
+  private async signAndSend(signer: StellarSdk.Keypair, operation: StellarSdk.xdr.Operation): Promise<string> {
+    const server = this.server();
+    const tx = new StellarSdk.TransactionBuilder(await server.getAccount(signer.publicKey()), {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: env().STELLAR_NETWORK_PASSPHRASE,
+    })
+      .addOperation(operation)
+      .setTimeout(RECORD_TX_TIMEOUT_SECONDS)
+      .build();
+    const prepared = await server.prepareTransaction(tx);
+    prepared.sign(signer);
+    const sent = await server.sendTransaction(prepared);
+    if (sent.status === "ERROR") throw new Error("Stellar refused the transaction");
+    for (let attempt = 0; attempt < RECORD_POLL_ATTEMPTS; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, RECORD_POLL_INTERVAL_MS));
+      const { status } = await server.getTransaction(sent.hash);
+      if (status === "SUCCESS") return sent.hash;
+      if (status === "FAILED") throw new Error("the transaction failed");
+    }
+    return sent.hash;
+  }
+
+  /** Calls a contract without sending anything. Undefined when the call itself fails. */
+  private async callReadOnly(contractId: string, method: string, args: StellarSdk.xdr.ScVal[]): Promise<unknown> {
+    const tx = new StellarSdk.TransactionBuilder(new StellarSdk.Account(DUMMY_SIM_SOURCE, "0"), {
+      fee: SIM_BASE_FEE,
+      networkPassphrase: env().STELLAR_NETWORK_PASSPHRASE,
+    })
+      .addOperation(new StellarSdk.Contract(contractId).call(method, ...args))
+      .setTimeout(SIM_TIMEOUT_SECONDS)
+      .build();
+    const sim = await this.server().simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result) return undefined;
+    return StellarSdk.scValToNative(sim.result.retval);
   }
 
   /**
@@ -280,22 +275,11 @@ export class StellarService {
     if (!cfg.VERDICTS_CONTRACT_ID || !cfg.VERIFIER_SECRET || !WASM_HASH_PATTERN.test(wasmHash)) return "unknown";
     try {
       const verifier = StellarSdk.Keypair.fromSecret(cfg.VERIFIER_SECRET).publicKey();
-      const tx = new StellarSdk.TransactionBuilder(new StellarSdk.Account(DUMMY_SIM_SOURCE, "0"), {
-        fee: SIM_BASE_FEE,
-        networkPassphrase: cfg.STELLAR_NETWORK_PASSPHRASE,
-      })
-        .addOperation(
-          new StellarSdk.Contract(cfg.VERDICTS_CONTRACT_ID).call(
-            "get",
-            StellarSdk.nativeToScVal(Buffer.from(wasmHash, "hex"), { type: "bytes" }),
-            new StellarSdk.Address(verifier).toScVal(),
-          ),
-        )
-        .setTimeout(REGISTRY_SIM_TIMEOUT_SECONDS)
-        .build();
-      const sim = await this.server().simulateTransaction(tx);
-      if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result) return "unknown";
-      const record = StellarSdk.scValToNative(sim.result.retval) as { level: number; evidence_uri: string | Buffer } | null;
+      const record = (await this.callReadOnly(cfg.VERDICTS_CONTRACT_ID, "get", [
+        StellarSdk.nativeToScVal(Buffer.from(wasmHash, "hex"), { type: "bytes" }),
+        new StellarSdk.Address(verifier).toScVal(),
+      ])) as { level: number; evidence_uri: string | Buffer } | null | undefined;
+      if (record === undefined) return "unknown";
       if (!record) return null;
       const level = (Object.keys(VERDICT_LEVEL_CODE) as RecordableLevel[]).find((l) => VERDICT_LEVEL_CODE[l] === record.level);
       return level ? { level, evidenceUri: String(record.evidence_uri) } : "unknown";

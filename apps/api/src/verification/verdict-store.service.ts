@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { CheckRun } from "@prisma/client";
-import type { CheckMethod, Network, PreviousCode, Verdict } from "@proofmark/shared";
+import type { CheckMethod, Network, PreviousCode, RecordedEvidence, Verdict } from "@proofmark/shared";
 import { env } from "../config";
+import { type EvidenceCheck, evidenceDocument } from "../domain/evidence";
 import { sha256Hex } from "../domain/hash";
 import { deriveVerdict, levelLabel, levelReason, UNSETTLED_STATUSES } from "../domain/verdict";
 import { PrismaService } from "../prisma/prisma.service";
@@ -151,12 +152,7 @@ export class VerdictStoreService {
       // "No proof yet" while the first rebuild is still running isn't an answer worth recording.
       const waiting = level === "NONE" && (await this.hasActiveCheck(network, wasmHash));
       if (!waiting && (changed || (opts.syncOnchain && !(await this.isRecorded(wasmHash, level, evidenceUri))))) {
-        const evidence = JSON.stringify({
-          network,
-          wasmHash,
-          level,
-          checks: checks.map((c) => ({ id: c.id, method: c.method, status: c.status })),
-        });
+        const evidence = evidenceDocument({ network, wasmHash, level, checks });
         const txHash = await this.stellar.recordVerdict(wasmHash, level, sha256Hex(evidence), evidenceUri);
         // If the write failed, an old transaction for a different level must not be shown as this one's record.
         onchainTxHash = txHash ?? (changed ? null : onchainTxHash);
@@ -170,6 +166,22 @@ export class VerdictStoreService {
         data: { network, contractId: id, wasmHash, level, reason, checks: checksJson, checkedAt, onchainTxHash },
       });
     }
+  }
+
+  /** The text whose hash is in this code's latest on-chain record, so that anyone can check the hash. */
+  async recordedEvidence(network: Network, wasmHash: string): Promise<RecordedEvidence | null> {
+    const latest = await this.prisma.verdict.findFirst({ where: { network, wasmHash }, orderBy: { checkedAt: "desc" } });
+    if (!latest?.onchainTxHash) return null;
+    // Later verdicts keep pointing at this transaction while the level stays the same, but their
+    // checks are newer. The first one is what was hashed.
+    const recorded = await this.prisma.verdict.findFirst({
+      where: { network, wasmHash, onchainTxHash: latest.onchainTxHash },
+      orderBy: { checkedAt: "asc" },
+    });
+    if (!recorded) return null;
+    const checks = recorded.checks as unknown as EvidenceCheck[];
+    const document = evidenceDocument({ network, wasmHash, level: recorded.level, checks });
+    return { document, sha256: sha256Hex(document), txHash: latest.onchainTxHash };
   }
 
   private async hasActiveCheck(network: Network, wasmHash: string): Promise<boolean> {

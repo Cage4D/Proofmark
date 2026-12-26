@@ -69,11 +69,19 @@ export const ContractDetail = z.object({
   previousCode: PreviousCode.nullable().optional(),
 });
 
+/** What was hashed into the on-chain record: SHA-256 of `document` is its `evidence_sha256`. */
+export const RecordedEvidence = z.object({
+  document: z.string(),
+  sha256: z.string(),
+  txHash: z.string(),
+});
+
 export const WasmDetail = z.object({
   wasm: WasmInfo,
   verdict: Verdict,
   checks: z.array(Check),
   contracts: z.array(ContractInfo),
+  evidence: RecordedEvidence.nullable().optional(),
 });
 
 export const LookupResult = z.object({
@@ -220,6 +228,7 @@ export type WasmInfo = z.infer<typeof WasmInfo>;
 export type ContractInfo = z.infer<typeof ContractInfo>;
 export type PreviousCode = z.infer<typeof PreviousCode>;
 export type ContractDetail = z.infer<typeof ContractDetail>;
+export type RecordedEvidence = z.infer<typeof RecordedEvidence>;
 export type WasmDetail = z.infer<typeof WasmDetail>;
 export type LookupResult = z.infer<typeof LookupResult>;
 export type GuardContract = z.infer<typeof GuardContract>;

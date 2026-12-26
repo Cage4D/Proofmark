@@ -10,11 +10,12 @@ import "dotenv/config";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { StellarService } from "../src/stellar/stellar.service";
 import { GithubAttestationService } from "../src/verification/github-attestation.service";
-import { VerificationService } from "../src/verification/verification.service";
+import { createVerification } from "../src/verification/create-verification";
+import { StellarExpertService } from "../src/verification/stellar-expert.service";
 
 const NETWORK = "testnet" as const;
 
-// Real third-party testnet contracts (BACKEND_SPEC §3 seed requirements) plus
+// Real third-party testnet contracts plus
 // our own demo contracts when their IDs are configured.
 const CONTRACTS: Array<{ id: string; name?: string }> = [
   { id: "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6", name: "blend-pool-factory" },
@@ -28,7 +29,12 @@ const CONTRACTS: Array<{ id: string; name?: string }> = [
 
 async function main() {
   const prisma = new PrismaService();
-  const verification = new VerificationService(prisma, new StellarService(), new GithubAttestationService());
+  const verification = createVerification({
+    prisma,
+    stellar: new StellarService(),
+    github: new GithubAttestationService(),
+    stellarExpert: new StellarExpertService(),
+  });
   let ok = 0;
   let failed = 0;
 
