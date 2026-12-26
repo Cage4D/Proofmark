@@ -6,8 +6,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "setup": "pnpm install && docker compose up -d && pnpm --filter @proofmark/shared build && pnpm --filter @proofmark/api prisma:generate && pnpm --filter @proofmark/api prisma:push && pnpm --filter @proofmark/api seed",
-    "dev": "pnpm --parallel --filter @proofmark/api --filter @proofmark/web dev",
+    "setup": "pnpm install && node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
     "dev:web": "pnpm --filter @proofmark/web dev",
     "dev:api": "pnpm --filter @proofmark/api dev",
     "dev:mock": "prism mock openapi/openapi.yaml -p 4010 --host 127.0.0.1",
@@ -18,6 +18,7 @@
     "generate:types": "pnpm --filter @proofmark/shared generate:types",
     "contracts:test": "cargo test --manifest-path contracts/verdicts/Cargo.toml && cargo test --manifest-path contracts/orbit-vault/Cargo.toml && cargo test --manifest-path contracts/orbit-vault-copycat/Cargo.toml && cargo test --manifest-path examples/refuse-unverified/Cargo.toml",
     "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts",
+    "demo:setup": "pnpm --filter @proofmark/api exec tsx scripts/local-contracts.ts",
     "contracts:extend": "pnpm --filter @proofmark/api exec tsx ../../scripts/extend-ttl.ts",
     "guard:pack": "node scripts/pack-guard.mjs",
     "check:chain": "node scripts/check-chain.mjs",
@@ -25,6 +26,8 @@
     "rebuild:verify": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@eslint/js": "^9.39.5",
     "@stoplight/prism-cli": "^5.14.2",
     "eslint": "^9.39.5",

@@ -98,44 +98,30 @@ The quickest way is the [live demo](https://proofmark-puce.vercel.app/demo). [AG
 
 - Node.js 22.12+
 - pnpm 10+
-- Docker (for Postgres; and for the SEP-58 rebuild runner, which pulls the pinned Stellar CLI image)
+- Docker, if you have it: for Postgres, and to rebuild contracts in the pinned Stellar CLI image. Without Docker, setup uses a built-in Postgres (PGlite) and only the local rebuild is missing.
 
-### Environment
-
-```sh
-cp apps/api/.env.example apps/api/.env
-```
-
-Key vars (no secrets committed): `DATABASE_URL`, `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`, `HORIZON_URL`, `DEMO_ISSUER_SECRET`, `DEMO_VAULT_ID`, `DEMO_COPYCAT_ID`, `DEMO_TOKEN_ID`, `GITHUB_TOKEN`, `REBUILD_REPO`, `REBUILD_CALLBACK_SECRET`, `VERDICTS_CONTRACT_ID`, `VERIFIER_SECRET`.
-
-Then add our public testnet contract IDs, so that searching for `orbit-vault` by name works:
+### One start command
 
 ```sh
-cat >> apps/api/.env <<'EOF'
-VERDICTS_CONTRACT_ID=CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O
-DEMO_VAULT_ID=CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN
-DEMO_COPYCAT_ID=CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV
-DEMO_TOKEN_ID=CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX
-EOF
+git clone https://github.com/Cage4D/Proofmark.git && cd Proofmark
 ```
-
-**With no secrets filled in**, the API and web app start, and search, contract pages and verdicts work against real testnet data. The `/demo` deposit does not: it needs a testnet key that can send Demo USDC, and we don't publish ours. To run it locally, deploy your own copies with `pnpm contracts:deploy` (it needs `STELLAR_SOURCE_SECRET` and `DEMO_ISSUER_ADDRESS` in a root `.env.local`, and the contracts built to Wasm), then put the IDs it writes and your testnet `DEMO_ISSUER_SECRET` in `apps/api/.env`.
-
-The web app needs no env file. Its options are in `apps/web/.env.example`.
-
-### One start command (real API + web)
 
 ```sh
 pnpm run setup && pnpm dev
 ```
 
-Type `run`: plain `pnpm setup` is a different command, built into pnpm. `pnpm run setup` installs deps, starts Postgres, builds `@proofmark/shared`, generates the Prisma client, pushes the schema, and runs the real checks on a few testnet contracts. `pnpm dev` starts the API (`:4000`) and web (`:3000`).
+Then open <http://localhost:3000>. Type `run`: plain `pnpm setup` is a different command, built into pnpm.
+
+There is nothing to fill in. `pnpm run setup` installs the packages, starts the database, and creates your own demo on Stellar testnet: a throwaway key funded by the public faucet, and new instances of our contracts made from the code that is already on testnet. The code is identical, so the build proof is too. Then it runs the real checks on a few testnet contracts. `pnpm dev` starts the API (`:4000`) and the site (`:3000`).
+
+The key and the new contract IDs are written to `apps/api/.env`, which git ignores. Every setting is explained in `apps/api/.env.example` and `apps/web/.env.example`.
 
 ### Useful commands
 
 ```sh
 pnpm dev:mock # labelled mock: Prism static examples from openapi/openapi.yaml (:4010)
-pnpm dev:api # NestJS API (:4000)
+pnpm demo:setup # create your own demo contracts on testnet, if setup could not
+pnpm dev:api # NestJS API (:4000), when the database is already running
 pnpm dev:web # Next.js web (:3000, or set PORT)
 pnpm lint # everything: API, web, Guard, scripts
 pnpm test # workspace tests (API, web, Guard + contract tests)

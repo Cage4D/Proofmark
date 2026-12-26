@@ -1,8 +1,7 @@
-import { VERDICT_CONTRACT_ID } from "./links";
+import { VERDICT_CONTRACT_ID, VERIFIER_ADDRESS } from "./links";
 import type { VerdictState } from "./verdict";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
-const VERIFIER = "GDJHDCVK5GLQUZ4YCCIDDMF3B4UH5NQIB4SBLKXZAAZP7BPJZJVQ5BJA";
 const LEVELS: VerdictState[] = ["NONE", "ATTESTED", "MATCHED", "MISMATCH"];
 
 /** The verdict our contract holds for this code right now, read straight from Stellar testnet instead of our API. */
@@ -11,7 +10,7 @@ export async function readVerdictRecord(codeHash: string): Promise<VerdictState 
   const key = xdr.ScVal.scvVec([
     xdr.ScVal.scvSymbol("Verdict"),
     xdr.ScVal.scvBytes(Buffer.from(codeHash, "hex")),
-    new Address(VERIFIER).toScVal(),
+    new Address(VERIFIER_ADDRESS).toScVal(),
   ]);
   const entryKey = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Contract(VERDICT_CONTRACT_ID).address().toScAddress(),

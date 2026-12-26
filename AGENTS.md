@@ -27,19 +27,12 @@ node scripts/sample-mainnet.mjs  # the same question for contracts in use on mai
 
 ## How to run
 
-You need Node 22.12+, pnpm 10+ and Docker (running, for Postgres). Ports 3000, 4000 and 5432 must be free.
+You need Node 22.12+ and pnpm 10+. Ports 3000 and 4000 must be free. No keys, accounts or settings to fill in.
 
-**1. Get the code and set the environment.** The IDs are public testnet contracts, not secrets.
+**1. Get the code.**
 
 ```sh
 git clone https://github.com/Cage4D/Proofmark.git && cd Proofmark
-cp apps/api/.env.example apps/api/.env
-cat >> apps/api/.env <<'EOF'
-VERDICTS_CONTRACT_ID=CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O
-DEMO_VAULT_ID=CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN
-DEMO_COPYCAT_ID=CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV
-DEMO_TOKEN_ID=CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX
-EOF
 ```
 
 **2. Start everything with one command.**
@@ -50,22 +43,21 @@ pnpm run setup && pnpm dev
 
 Keep the word `run`: plain `pnpm setup` is a different command built into pnpm. Then open <http://localhost:3000>. The API is on <http://localhost:4000/v1/health>.
 
-### Environment variables
+Have Docker running if you can. It is used for Postgres and for rebuilding contracts from source. Without it, setup uses a built-in Postgres (PGlite) and everything except the rebuild works.
 
-Everything else in `apps/api/.env.example` already has a working default. These are empty, and the app starts without them:
+### What setup does
 
-| Variable | Without it |
-|---|---|
-| `DEMO_ISSUER_SECRET` | `/demo` can't send you Demo USDC, so use the live demo |
-| `VERIFIER_SECRET` | Local verdicts aren't written on-chain |
-| `GITHUB_TOKEN` | Local rebuilds can't be queued on GitHub |
-| `REBUILD_CALLBACK_SECRET` | The API refuses rebuild callbacks |
+1. Installs the packages and creates `apps/api/.env` from the example.
+2. Creates your own demo on Stellar testnet. It makes a throwaway key, funds it from the public faucet, and creates new instances of `orbit-vault`, `orbit-vault-copycat` and `proofmark-verdicts` **from the code that is already on testnet**. The IDs differ from the ones in the README, but the code hashes are the same, so the proof is too. The key stays in `apps/api/.env`, which git ignores.
+3. Runs the real checks on those contracts and a few third-party ones.
 
 ### What a local run shows
 
-- **`orbit-vault` shows "Verified: built by GitHub"**, and "Rebuilt from source" stays on "Rebuilding…". A local copy has no token to start the rebuild on GitHub. The live site shows the finished rebuild. To run the rebuild on your own machine with Docker: `pnpm rebuild:verify -- --wasm-hash e866b14224b24cfe0e39aaee0c8663d01160eeec4d12143057e6d77763e384f6`
-- **`/demo` says it isn't set up on this server.** It needs a testnet key that we don't publish. Use the [live demo](https://proofmark-puce.vercel.app/demo).
-- **Search, contract pages and recent checks** work fully against real Stellar data.
+- **The whole demo works**: a funded test account, the copycat flagged before signing, and a real deposit on testnet through your own copy of the vault.
+- **With Docker, `orbit-vault` is rebuilt on your machine.** It starts as "Verified: built by GitHub" and becomes **"Verified: rebuilt and matched"** when your rebuild gives the same code, usually within a few minutes. The first rebuild downloads the pinned Stellar CLI image.
+- **Without Docker, it stays "Verified: built by GitHub"** and the rebuild row says that it couldn't run. The live site shows a finished rebuild.
+- **Verdicts are written on-chain**, to your own copy of the verdict contract.
+- If the testnet faucet doesn't answer during setup, everything but the demo deposit still works. Try again with `pnpm demo:setup`.
 
 ### Tests
 

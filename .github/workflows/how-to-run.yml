@@ -1,4 +1,4 @@
-# Follows the "How to run" steps in AGENTS.md on a clean machine with Docker.
+# Follows the "How to run" steps in AGENTS.md on a clean machine, with and without Docker.
 # The commands are read from AGENTS.md, so this tests the instructions themselves.
 name: How to run
 
@@ -11,7 +11,12 @@ permissions:
 jobs:
   fresh-clone:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        docker: [true, false]
+    name: fresh clone, ${{ matrix.docker && 'with' || 'without' }} Docker
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +36,11 @@ jobs:
           grep -qx 'pnpm run setup && pnpm dev' steps/2.sh
           cat steps/1.sh steps/2.sh
 
-      - name: Step 1, clone and set the environment
+      - name: Turn Docker off
+        if: ${{ !matrix.docker }}
+        run: sudo systemctl stop docker.socket docker
+
+      - name: Step 1, clone
         run: |
           mkdir fresh && cd fresh
           bash -e ../steps/1.sh
@@ -60,9 +69,23 @@ jobs:
           vault=$(curl -fsS "$api/lookup?q=orbit-vault" | jq -er '.data.contractId')
           curl -fsS "$api/contracts/testnet/$vault" | jq -e '.data | {verdict: .verdict.label, checks: [.checks[] | {method, status, summary}]}'
           curl -fsS "$api/activity" | jq -e '.data.items | length > 0'
+          curl -fsS "$api/demo/config" | jq -e '.data.tokenIssuer | length > 0'
           for path in / "/c/testnet/$vault" /demo /how /docs; do
             curl -fsS -o /dev/null -w "%{http_code} $path\n" "http://localhost:3000$path"
           done
+
+      - name: The rebuild finishes and matches
+        if: matrix.docker
+        run: |
+          api=http://localhost:4000/v1
+          vault=$(curl -fsS "$api/lookup?q=orbit-vault" | jq -er '.data.contractId')
+          for _ in $(seq 1 90); do
+            level=$(curl -fsS "$api/contracts/testnet/$vault" | jq -r '.data.verdict.level')
+            [ "$level" = MATCHED ] && break
+            sleep 10
+          done
+          curl -fsS "$api/contracts/testnet/$vault" | jq '.data | {verdict, checks: [.checks[] | {method, status, summary}]}'
+          [ "$level" = MATCHED ]
 
       - name: Setup and server output
         if: always()

@@ -7,6 +7,7 @@
  * Run: pnpm --filter @proofmark/api seed
  */
 import "dotenv/config";
+import { retry } from "../src/common/retry";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { StellarService } from "../src/stellar/stellar.service";
 import { GithubAttestationService } from "../src/verification/github-attestation.service";
@@ -29,8 +30,7 @@ async function main() {
 
   for (const entry of knownContracts()) {
     try {
-      await verification.getContractDetail(NETWORK, entry.id);
-      const res = await verification.verifyContract(NETWORK, entry.id);
+      const res = await retry(() => verification.verifyContract(NETWORK, entry.id), { tries: 4, waitMs: 5000 });
       const detail = await verification.getContractDetail(NETWORK, entry.id);
       console.log(`${entry.name}: ${detail.verdict.level} (${res.status})`);
       ok += 1;

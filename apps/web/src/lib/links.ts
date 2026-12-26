@@ -6,6 +6,8 @@ export const GUARD_INSTALL = "npm install @proofmark/guard";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
 export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID || "CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O";
+/** The account that signs verdicts into that contract. */
+export const VERIFIER_ADDRESS = process.env.NEXT_PUBLIC_VERIFIER_ADDRESS || "GDJHDCVK5GLQUZ4YCCIDDMF3B4UH5NQIB4SBLKXZAAZP7BPJZJVQ5BJA";
 
 export const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL ?? "https://proofmark-puce.vercel.app";
 export const DEMO_VAULT_ID = "CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN";
