@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { BadgeSnippet } from "@/components/BadgeSnippet";
 import { CodeBlock } from "@/components/CodeBlock";
 import { DeepDiveNav } from "@/components/DeepDiveNav";
-import { API_BASE, badgeMarkdown, contractUrl, GITHUB_REPO, GUARD_PACKAGE, guardInstall, SITE_ORIGIN, VERDICT_CONTRACT_ID } from "@/lib/links";
+import { API_BASE, badgeMarkdown, contractUrl, GITHUB_REPO, GUARD_PACKAGE, GUARD_INSTALL, SITE_ORIGIN, VERDICT_CONTRACT_ID } from "@/lib/links";
 import { GUARD_EXAMPLE, REQUIRE_LEVEL_SNIPPET } from "@/lib/snippets";
 
 export const metadata: Metadata = { title: "docs", description: "Check a transaction before signing, or add a Proofmark badge to your README." };
@@ -43,8 +43,7 @@ export default function DocsPage() {
             Wrap your wallet&apos;s signing call with <a href={GUARD_PACKAGE} target="_blank" rel="noreferrer">@proofmark/guard</a>.
             It checks every contract the transaction touches first, and signs second. It has no dependencies and works on testnet and mainnet.
           </p>
-          <CodeBlock title="Install" copy code={guardInstall(SITE_ORIGIN)} />
-          <p>This installs from our site, because the package isn&apos;t in the npm registry yet.</p>
+          <CodeBlock title="Install" copy code={GUARD_INSTALL} />
           <CodeBlock title="Example" copy code={GUARD_EXAMPLE} />
           <p>
             To draw your own screen, call <code>inspectTransaction</code> instead. It returns the decision, one sentence, every

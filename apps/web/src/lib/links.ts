@@ -1,10 +1,8 @@
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const GITHUB_REPO = "https://github.com/Cage4D/Proofmark";
-export const GUARD_PACKAGE = `${GITHUB_REPO}/tree/main/packages/guard`;
+export const GUARD_PACKAGE = "https://www.npmjs.com/package/@proofmark/guard";
 
-/** Built from packages/guard when the site is built, so it's always the code in the repo. */
-export const GUARD_VERSION = "0.1.0";
-export const guardInstall = (origin: string) => `npm install ${origin}/proofmark-guard-${GUARD_VERSION}.tgz`;
+export const GUARD_INSTALL = "npm install @proofmark/guard";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
 export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID || "CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Check } from "@proofmark/shared";
 import { describe, expect, it } from "vitest";
-import { evidenceUrl, GUARD_VERSION } from "./links";
+import { evidenceUrl, GUARD_INSTALL } from "./links";
 import { currentVerdict } from "./proof";
 import { parseQuery } from "./query";
 import { looksLikeTransaction } from "./transactions";
@@ -45,7 +45,7 @@ it("links a signed workflow to a page that exists", () => {
   expect(evidenceUrl("https://github.com/o/r/actions/runs/1")).toBe("https://github.com/o/r/actions/runs/1");
 });
 
-it("offers the version of the Guard package that is in the repo", () => {
-  const { version } = JSON.parse(readFileSync("../../packages/guard/package.json", "utf8")) as { version: string };
-  expect(GUARD_VERSION).toBe(version);
+it("tells people to install the Guard by its real name", () => {
+  const { name } = JSON.parse(readFileSync("../../packages/guard/package.json", "utf8")) as { name: string };
+  expect(GUARD_INSTALL).toBe(`npm install ${name}`);
 });

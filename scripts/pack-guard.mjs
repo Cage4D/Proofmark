@@ -1,4 +1,8 @@
-/** Puts the installable @proofmark/guard package where the site can serve it. Runs before the site is built. */
+/**
+ * Packs @proofmark/guard into apps/web/public. That file is what gets published:
+ *   npm publish apps/web/public/proofmark-guard-<version>.tgz --access public
+ * It also runs before the site is built, so links to the copy we served before npm keep working.
+ */
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";

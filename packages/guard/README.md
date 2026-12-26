@@ -2,6 +2,10 @@
 
 Check every contract a Stellar transaction touches, before anyone signs it. No dependencies. Works in browsers and in Node 20 or newer.
 
+```sh
+npm install @proofmark/guard
+```
+
 ```ts
 import { guardedSign } from "@proofmark/guard";
 

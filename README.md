@@ -37,7 +37,7 @@ Verdicts belong to code, not to addresses. If a contract is upgraded, the new co
 ## Use it in your app
 
 ```sh
-npm install https://proofmark-puce.vercel.app/proofmark-guard-0.1.0.tgz
+npm install @proofmark/guard
 ```
 
 ```ts
@@ -88,7 +88,6 @@ As of 26 Dec 2026:
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
 - **SEP-55 signature check:** done with `sigstore`. We check the signature, that it was made by a GitHub workflow in that repo, and that the record names this exact code.
 - **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids-and-transactions). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
-- **`@proofmark/guard` is not in the npm registry.** It installs from our site with the command above.
 - **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
 ## How to run
