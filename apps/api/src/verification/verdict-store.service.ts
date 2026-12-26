@@ -1,14 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import type { CheckRun } from "@prisma/client";
-import type { CheckMethod, Level, Network, Verdict } from "@proofmark/shared";
+import type { CheckMethod, Network, PreviousCode, Verdict } from "@proofmark/shared";
 import { env } from "../config";
 import { sha256Hex } from "../domain/hash";
-import { deriveLevel, levelLabel, levelReason } from "../domain/verdict";
+import { deriveVerdict, levelLabel, levelReason, UNSETTLED_STATUSES } from "../domain/verdict";
 import { PrismaService } from "../prisma/prisma.service";
 import { type RecordableLevel, StellarService } from "../stellar/stellar.service";
 import { asRecord, toInputJson, toVerdict } from "./verification.mappers";
 
-const BUILTIN_WASM_PLACEHOLDER = "builtin-stellar-asset-contract";
+export const BUILTIN_WASM_PLACEHOLDER = "builtin-stellar-asset-contract";
 const CHECK_METHODS: readonly CheckMethod[] = [
   "META_PARSE",
   "SEP55_ATTESTATION",
@@ -39,13 +39,64 @@ export class VerdictStoreService {
     return out;
   }
 
+  /** For each method, the newest check that reached an answer. */
+  async settledChecks(network: Network, wasmHash: string): Promise<CheckRun[]> {
+    const rows = await Promise.all(
+      CHECK_METHODS.map((method) =>
+        this.prisma.checkRun.findFirst({
+          where: { network, wasmHash, method, status: { notIn: [...UNSETTLED_STATUSES] } },
+          orderBy: { createdAt: "desc" },
+        }),
+      ),
+    );
+    return rows.filter((row): row is CheckRun => row !== null);
+  }
+
+  /** The verdict stored for this contract while it ran exactly this code. */
+  findVerdict(network: Network, contractId: string, wasmHash: string) {
+    return this.prisma.verdict.findFirst({
+      where: { network, contractId, wasmHash },
+      orderBy: { checkedAt: "desc" },
+    });
+  }
+
+  /** The last different code we checked at this address, if the contract has been upgraded since. */
+  async previousCode(network: Network, contractId: string, wasmHash: string | null): Promise<PreviousCode | null> {
+    if (!wasmHash) return null;
+    const row = await this.prisma.verdict.findFirst({
+      where: { network, contractId, wasmHash: { notIn: [wasmHash, BUILTIN_WASM_PLACEHOLDER] } },
+      orderBy: { checkedAt: "desc" },
+    });
+    return row ? { wasmHash: row.wasmHash, level: row.level, lastCheckedAt: row.checkedAt.toISOString() } : null;
+  }
+
+  private async derive(network: Network, wasmHash: string) {
+    const wasm = await this.prisma.wasm.findUnique({ where: { hash: wasmHash } });
+    const checks = await this.settledChecks(network, wasmHash);
+    const sourceUri = asRecord(wasm?.build)?.source_uri;
+    const verdict = deriveVerdict(
+      checks.map((c) => ({ method: c.method, status: c.status, details: asRecord(c.details) })),
+      { sourceRepo: wasm?.sourceRepo, sourceUri: typeof sourceUri === "string" ? sourceUri : null },
+    );
+    return { checks, ...verdict };
+  }
+
   async currentVerdict(network: Network, contractId: string | null, wasmHash: string | null): Promise<Verdict> {
-    const row = contractId
-      ? await this.prisma.verdict.findFirst({ where: { network, contractId }, orderBy: { checkedAt: "desc" } })
-      : wasmHash
-        ? await this.prisma.verdict.findFirst({ where: { network, wasmHash }, orderBy: { checkedAt: "desc" } })
+    // Always look a verdict up by the code it is about. An upgraded contract runs different
+    // code at the same address, and the old verdict says nothing about it.
+    const row = wasmHash
+      ? await this.prisma.verdict.findFirst({ where: { network, wasmHash }, orderBy: { checkedAt: "desc" } })
+      : contractId
+        ? await this.prisma.verdict.findFirst({
+            where: { network, contractId, wasmHash: BUILTIN_WASM_PLACEHOLDER },
+            orderBy: { checkedAt: "desc" },
+          })
         : null;
     if (row) return toVerdict(row);
+    if (wasmHash) {
+      const { level, reason } = await this.derive(network, wasmHash);
+      return toVerdict({ level, reason, checkedAt: new Date(), onchainTxHash: null });
+    }
     if (contractId) {
       const contract = await this.prisma.contract.findUnique({
         where: { network_contractId: { network, contractId } },
@@ -69,63 +120,68 @@ export class VerdictStoreService {
     };
   }
 
-  async refreshVerdict(network: Network, contractId: string | null, wasmHash: string | null): Promise<void> {
+  /**
+   * Work out the verdict for this code, store it for every contract that runs it, and write it
+   * on-chain when it changed. With `syncOnchain`, also rewrite an on-chain record that is missing
+   * or points somewhere other than this API.
+   */
+  async refreshVerdict(
+    network: Network,
+    contractId: string | null,
+    wasmHash: string | null,
+    opts: { syncOnchain?: boolean } = {},
+  ): Promise<void> {
     if (!wasmHash) return;
-    const wasm = await this.prisma.wasm.findUnique({ where: { hash: wasmHash } });
-    const checks = await this.latestChecks(network, wasmHash);
+    const contractIds = contractId
+      ? [contractId]
+      : (await this.prisma.contract.findMany({ where: { network, wasmHash } })).map((c) => c.contractId);
+    // Code nobody runs yet: there is no contract to store a verdict for, so don't record one either.
+    if (contractIds.length === 0) return;
+
+    const { checks, level, reason } = await this.derive(network, wasmHash);
     const prev = await this.prisma.verdict.findFirst({
       where: { network, wasmHash },
       orderBy: { checkedAt: "desc" },
     });
-    const level = deriveLevel(
-      checks.map((c) => ({ method: c.method, status: c.status, details: asRecord(c.details) })),
-      { isBuiltIn: false, previousLevel: prev?.level as Level | undefined },
-    );
-    const reason = levelReason(level, { sourceRepo: wasm?.sourceRepo, gitCommit: wasm?.gitCommit });
-    const checkedAt = new Date();
 
-    let onchainTxHash: string | null = prev?.onchainTxHash ?? null;
-    const levelChanged = !prev || prev.level !== level;
-    if ((levelChanged || !onchainTxHash) && network === "testnet" && level !== "BUILT_IN") {
-      const canonical = JSON.stringify({
-        network,
-        wasmHash,
-        level,
-        checks: checks.map((c) => ({ id: c.id, method: c.method, status: c.status })),
-      });
-      const evidenceSha256 = sha256Hex(canonical);
+    let onchainTxHash = prev?.onchainTxHash ?? null;
+    if (network === "testnet" && level !== "BUILT_IN") {
       const evidenceUri = `${env().PUBLIC_API_URL}/v1/wasm/${network}/${wasmHash}`;
-      onchainTxHash = await this.stellar.recordVerdict(
-        wasmHash,
-        level as RecordableLevel,
-        evidenceSha256,
-        evidenceUri,
-      );
+      const changed = !prev || prev.level !== level || !onchainTxHash;
+      // "No proof yet" while the first rebuild is still running isn't an answer worth recording.
+      const waiting = level === "NONE" && (await this.hasActiveCheck(network, wasmHash));
+      if (!waiting && (changed || (opts.syncOnchain && !(await this.isRecorded(wasmHash, level, evidenceUri))))) {
+        const evidence = JSON.stringify({
+          network,
+          wasmHash,
+          level,
+          checks: checks.map((c) => ({ id: c.id, method: c.method, status: c.status })),
+        });
+        const txHash = await this.stellar.recordVerdict(wasmHash, level, sha256Hex(evidence), evidenceUri);
+        // If the write failed, an old transaction for a different level must not be shown as this one's record.
+        onchainTxHash = txHash ?? (changed ? null : onchainTxHash);
+      }
     }
 
     const checksJson = toInputJson(checks.map((c) => ({ id: c.id, method: c.method, status: c.status })));
-    if (contractId) {
+    const checkedAt = new Date();
+    for (const id of contractIds) {
       await this.prisma.verdict.create({
-        data: { network, contractId, wasmHash, level, reason, checks: checksJson, checkedAt, onchainTxHash },
+        data: { network, contractId: id, wasmHash, level, reason, checks: checksJson, checkedAt, onchainTxHash },
       });
-      return;
     }
+  }
 
-    const contracts = await this.prisma.contract.findMany({ where: { network, wasmHash } });
-    for (const contract of contracts) {
-      await this.prisma.verdict.create({
-        data: {
-          network,
-          contractId: contract.contractId,
-          wasmHash,
-          level,
-          reason,
-          checks: checksJson,
-          checkedAt,
-          onchainTxHash,
-        },
-      });
-    }
+  private async hasActiveCheck(network: Network, wasmHash: string): Promise<boolean> {
+    const row = await this.latestCheck(network, wasmHash, "SEP58_REBUILD");
+    return row?.status === "QUEUED" || row?.status === "RUNNING";
+  }
+
+  private async isRecorded(wasmHash: string, level: RecordableLevel, evidenceUri: string): Promise<boolean> {
+    const record = await this.stellar.readVerdict(wasmHash);
+    // If we couldn't read it, leave the ledger alone rather than write on a guess.
+    if (record === "unknown") return true;
+    return record !== null && record.level === level && record.evidenceUri === evidenceUri;
   }
 
   async storeBuiltInVerdict(network: Network, contractId: string): Promise<Verdict> {

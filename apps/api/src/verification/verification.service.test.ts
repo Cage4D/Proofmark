@@ -9,6 +9,7 @@ import { VerificationService } from "./verification.service";
 
 const CONTRACT = "C" + "A".repeat(55);
 const WASM = "e".repeat(64);
+const OUR_RELEASE = "https://github.com/Cage4D/Proofmark/releases/download/source-archive/source.tar.gz";
 const REBUILT_MISMATCH = "f".repeat(64);
 
 function createMocks(overrides: {
@@ -50,6 +51,7 @@ function createMocks(overrides: {
       findUnique: vi.fn().mockResolvedValue(overrides.checkRow ?? null),
       create: vi.fn().mockImplementation(async ({ data }) => ({ id: "chk_new", ...data })),
       update: vi.fn().mockResolvedValue({}),
+      count: vi.fn().mockResolvedValue(0),
     },
   };
 
@@ -57,6 +59,7 @@ function createMocks(overrides: {
     getContractWasmHash: vi.fn().mockResolvedValue({ wasmHash: WASM, isBuiltIn: false }),
     getWasmBytes: vi.fn().mockResolvedValue(Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0])),
     recordVerdict: vi.fn().mockResolvedValue("a".repeat(64)),
+    readVerdict: vi.fn().mockResolvedValue("unknown"),
   };
 
   const github = {
@@ -200,6 +203,100 @@ describe("VerificationService.verifyContract", () => {
   });
 });
 
+/** Enough of the check and verdict tables to follow one contract through several checks. */
+function withHistory(rows: { checks?: Row[]; verdicts?: Row[] }) {
+  const checks = [...(rows.checks ?? [])];
+  const verdicts = [...(rows.verdicts ?? [])];
+  const mocks = createMocks({
+    wasmRow: {
+      hash: WASM,
+      sourceRepo: "github:Cage4D/Proofmark",
+      build: { bldimg: "docker.io/stellar/stellar-cli@sha256:" + "1".repeat(64), source_sha256: "2".repeat(64), source_uri: OUR_RELEASE },
+    },
+  });
+  const matches = (row: Row, where: Row) =>
+    Object.entries(where).every(([key, want]) => {
+      const value = row[key];
+      if (want === undefined) return true;
+      if (want && typeof want === "object") {
+        const filter = want as { in?: unknown[]; notIn?: unknown[]; gte?: Date };
+        if (filter.in) return filter.in.includes(value);
+        if (filter.notIn) return !filter.notIn.includes(value);
+        if (filter.gte) return (value as Date) >= filter.gte;
+      }
+      return value === want;
+    });
+  const newest = (table: Row[]) => async ({ where }: { where: Row }) => table.filter((r) => matches(r, where)).at(-1) ?? null;
+  mocks.prisma.checkRun.findFirst.mockImplementation(newest(checks));
+  mocks.prisma.verdict.findFirst.mockImplementation(newest(verdicts));
+  mocks.prisma.checkRun.create.mockImplementation(async ({ data }: { data: Row }) => {
+    const row = { id: `chk_${checks.length}`, createdAt: new Date(), ...data };
+    checks.push(row);
+    return row as never;
+  });
+  mocks.prisma.verdict.create.mockImplementation(async ({ data }: { data: Row }) => {
+    verdicts.push(data);
+    return data as never;
+  });
+  vi.spyOn(mocks.dispatcher, "dispatch").mockResolvedValue(undefined);
+  return { ...mocks, checks, verdicts };
+}
+type Row = Record<string, unknown>;
+
+const TWO_DAYS_AGO = new Date(Date.now() - 48 * 60 * 60 * 1000);
+const past = (method: string, status: string, details: Row = {}): Row => ({
+  id: `old_${method}`, network: "testnet", wasmHash: WASM, method, status, summary: "", details, createdAt: TWO_DAYS_AGO, finishedAt: TWO_DAYS_AGO,
+});
+const verdictRow = (level: string, wasmHash = WASM): Row => ({
+  network: "testnet", contractId: CONTRACT, wasmHash, level, reason: "", checkedAt: TWO_DAYS_AGO, onchainTxHash: "b".repeat(64),
+});
+
+describe("Check again on an old result", () => {
+  it("keeps MATCHED while the new rebuild waits, and writes nothing on-chain", async () => {
+    const { service, stellar, github, checks, dispatcher } = withHistory({
+      checks: [past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE })],
+      verdicts: [verdictRow("MATCHED")],
+    });
+    github.verify.mockResolvedValue({ status: "PASSED", summary: "Signed.", details: { gitCommit: "5216fb4" } });
+
+    const result = await service.verifyContract("testnet", CONTRACT);
+
+    expect(dispatcher.dispatch).toHaveBeenCalledOnce();
+    expect(checks.at(-1)).toMatchObject({ method: "SEP58_REBUILD", status: "QUEUED" });
+    expect(result.verdict.level).toBe("MATCHED");
+    expect(stellar.recordVerdict).not.toHaveBeenCalled();
+  });
+
+  it("never clears a mismatch, even when GitHub errors and the rebuild can't finish", async () => {
+    const mismatch = past("SEP58_REBUILD", "FAILED", { reason: "hash_mismatch" });
+    const { service, github } = withHistory({ checks: [mismatch], verdicts: [verdictRow("MISMATCH")] });
+    github.verify.mockResolvedValue({ status: "ERROR", summary: "Down.", details: {} });
+
+    expect((await service.verifyContract("testnet", CONTRACT)).verdict.level).toBe("MISMATCH");
+  });
+
+  it("rewrites an on-chain record that points at another API", async () => {
+    const { service, stellar } = withHistory({
+      checks: [past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE })],
+      verdicts: [verdictRow("MATCHED")],
+    });
+    stellar.readVerdict.mockResolvedValue({ level: "MATCHED", evidenceUri: "http://elsewhere.example/v1/wasm" } as never);
+    await service.verifyContract("testnet", CONTRACT);
+    expect(stellar.recordVerdict).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a contract upgraded to different code", () => {
+  const OLD_CODE = "d".repeat(64);
+
+  it("is judged on the code it runs now, not the verdict for its old code", async () => {
+    const { service } = withHistory({ verdicts: [verdictRow("MATCHED", OLD_CODE)] });
+    const detail = await service.getContractDetail("testnet", CONTRACT);
+    expect(detail.verdict.level).toBe("NONE");
+    expect(detail.previousCode).toMatchObject({ wasmHash: OLD_CODE, level: "MATCHED" });
+  });
+});
+
 describe("VerificationService.handleRebuildCallback", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -232,7 +329,7 @@ describe("VerificationService.handleRebuildCallback", () => {
     vi.spyOn(dispatcher, "verifyCallbackSignature").mockImplementation(() => {});
     prisma.checkRun.findFirst.mockImplementation(async ({ where }: { where: { method?: string } }) => {
       if (where.method === "SEP58_REBUILD") {
-        return { id: "chk_1", method: "SEP58_REBUILD", status: "PASSED", details: { originalHash: WASM, rebuiltHash: WASM } };
+        return { id: "chk_1", method: "SEP58_REBUILD", status: "PASSED", details: { originalHash: WASM, rebuiltHash: WASM, sourceUri: OUR_RELEASE } };
       }
       return null;
     });

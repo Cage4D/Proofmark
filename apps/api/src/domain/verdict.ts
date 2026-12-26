@@ -1,4 +1,5 @@
 import type { CheckMethod, CheckStatus, Decision, GuardContract, Level } from "@proofmark/shared";
+import { isPublishedByRepo } from "./source-binding";
 
 export type CheckLike = {
   method: CheckMethod;
@@ -17,46 +18,82 @@ export function levelLabel(level: Level): string {
   }
 }
 
-export function levelReason(level: Level, ctx: { sourceRepo?: string | null; gitCommit?: string | null } = {}): string {
+type ReasonContext = {
+  sourceRepo?: string | null;
+  /** Only pass a commit that GitHub's signed record names. A contract's own metadata can claim any commit. */
+  gitCommit?: string | null;
+  /** The rebuild matched, but nothing ties the archive to `sourceRepo`. */
+  unlinkedRebuild?: boolean;
+};
+
+export function levelReason(level: Level, ctx: ReasonContext = {}): string {
   const repo = ctx.sourceRepo ?? "the published source";
-  const commit = ctx.gitCommit ? ctx.gitCommit.slice(0, 7) : "the published commit";
+  const at = ctx.gitCommit ? ` at ${ctx.gitCommit.slice(0, 7)}` : "";
   switch (level) {
     case "MATCHED":
-      return `We rebuilt this from ${repo} at ${commit} and got identical code.`;
+      return `We rebuilt this from ${repo}${at} and got identical code.`;
     case "ATTESTED":
-      return `GitHub signed a record that this exact code was built from ${repo} at ${commit}.`;
+      return `GitHub signed a record that this exact code was built from ${repo}${at}.`;
     case "BUILT_IN":
       return "This is Stellar's built-in token contract. It has no custom code.";
     case "MISMATCH":
       return "The published source builds different code from what is on-chain.";
     case "NONE":
-      return "No build proof found for this code.";
+      return ctx.unlinkedRebuild && ctx.sourceRepo
+        ? `This contract says it comes from ${ctx.sourceRepo}, but nothing from that repo backs it up.`
+        : "No build proof found for this code.";
     default: { const _x: never = level; return _x; }
   }
 }
 
-export function deriveLevel(checks: CheckLike[], opts: { isBuiltIn?: boolean; previousLevel?: Level } = {}): Level {
-  if (opts.isBuiltIn) return "BUILT_IN";
+type DeriveOptions = {
+  isBuiltIn?: boolean;
+  /** The repo the contract names in its own metadata. A claim until something from that repo backs it up. */
+  sourceRepo?: string | null;
+  sourceUri?: string | null;
+};
 
-  const byMethod = (m: CheckMethod) => checks.filter((c) => c.method === m);
-  const rebuild = byMethod("SEP58_REBUILD");
-  const attest = byMethod("SEP55_ATTESTATION");
+/** The verdict and its sentence, from the checks that reached an answer (see `isSettled`). */
+export function deriveVerdict(checks: CheckLike[], opts: DeriveOptions = {}): { level: Level; reason: string } {
+  if (opts.isBuiltIn) return { level: "BUILT_IN", reason: levelReason("BUILT_IN") };
 
-  const rebuildMismatch = rebuild.some((c) => c.status === "FAILED" && isHashMismatch(c.details));
-  const attestMismatch = attest.some((c) => c.status === "FAILED" && c.details?.reason === "digest_mismatch");
-  if (rebuildMismatch || attestMismatch) return "MISMATCH";
+  const rebuild = checks.find((c) => c.method === "SEP58_REBUILD" && isSettled(c.status));
+  const attestation = checks.find((c) => c.method === "SEP55_ATTESTATION" && isSettled(c.status));
 
-  const rebuildPassed = rebuild.some((c) => c.status === "PASSED");
-  if (rebuildPassed) return "MATCHED";
+  if (
+    (rebuild?.status === "FAILED" && isHashMismatch(rebuild.details)) ||
+    (attestation?.status === "FAILED" && attestation.details?.reason === "digest_mismatch")
+  ) {
+    return { level: "MISMATCH", reason: levelReason("MISMATCH") };
+  }
 
-  const attestPassed = attest.some((c) => c.status === "PASSED");
-  if (attestPassed) return "ATTESTED";
+  const attested = attestation?.status === "PASSED";
+  const signedCommit = attestation?.details?.gitCommit;
+  const ctx = { sourceRepo: opts.sourceRepo, gitCommit: attested && typeof signedCommit === "string" ? signedCommit : null };
 
-  // Rebuild ERROR (infra) never downgrades; leave previous level if we had one.
-  const rebuildErrored = rebuild.some((c) => c.status === "ERROR");
-  if (rebuildErrored && opts.previousLevel && opts.previousLevel !== "NONE") return opts.previousLevel;
+  if (rebuild?.status === "PASSED") {
+    const downloadedFrom = typeof rebuild.details?.sourceUri === "string" ? rebuild.details.sourceUri : opts.sourceUri;
+    if (attested || isPublishedByRepo(downloadedFrom, opts.sourceRepo)) {
+      return { level: "MATCHED", reason: levelReason("MATCHED", ctx) };
+    }
+    return { level: "NONE", reason: levelReason("NONE", { ...ctx, unlinkedRebuild: true }) };
+  }
+  if (attested) return { level: "ATTESTED", reason: levelReason("ATTESTED", ctx) };
+  return { level: "NONE", reason: levelReason("NONE") };
+}
 
-  return "NONE";
+export function deriveLevel(checks: CheckLike[], opts: DeriveOptions = {}): Level {
+  return deriveVerdict(checks, opts).level;
+}
+
+export const UNSETTLED_STATUSES = ["QUEUED", "RUNNING", "ERROR"] as const satisfies readonly CheckStatus[];
+
+/**
+ * A code fingerprint never changes, so an answer about it stays true. A check that is waiting,
+ * running or couldn't finish has no answer yet and must not replace an earlier one.
+ */
+export function isSettled(status: CheckStatus): boolean {
+  return !(UNSETTLED_STATUSES as readonly CheckStatus[]).includes(status);
 }
 
 function isHashMismatch(details?: Record<string, unknown> | null): boolean {
@@ -71,9 +108,16 @@ export function guardDecision(contracts: Pick<GuardContract, "level">[]): { deci
   if (contracts.some((c) => c.level === "MISMATCH")) {
     return { decision: "BLOCK", summary: "A contract in this transaction does not match its published source." };
   }
-  const noneCount = contracts.filter((c) => c.level === "NONE").length;
-  if (noneCount > 0) {
-    return { decision: "WARN", summary: `${noneCount} contract(s) in this transaction have no build proof.` };
+  if (contracts.length === 0) {
+    return { decision: "WARN", summary: "We couldn't find a contract in this transaction, so nothing was verified." };
+  }
+  const unproven = contracts.filter((c) => c.level === "NONE").length;
+  if (unproven > 0) {
+    const subject = unproven === 1 ? "1 contract in this transaction has" : `${unproven} contracts in this transaction have`;
+    return { decision: "WARN", summary: `${subject} no build proof.` };
+  }
+  if (contracts.every((c) => c.level === "BUILT_IN")) {
+    return { decision: "OK", summary: "This transaction only touches contracts built into Stellar. They have no custom code." };
   }
   return { decision: "OK", summary: "Every contract this transaction touches is verified." };
 }

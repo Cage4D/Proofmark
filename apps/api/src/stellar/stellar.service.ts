@@ -247,6 +247,39 @@ export class StellarService {
     }
   }
 
+  /**
+   * What proofmark-verdicts holds for this code from our verifier. Null when there is no record,
+   * "unknown" when we couldn't read it.
+   */
+  async readVerdict(wasmHash: string): Promise<{ level: RecordableLevel; evidenceUri: string } | null | "unknown"> {
+    const cfg = env();
+    if (!cfg.VERDICTS_CONTRACT_ID || !cfg.VERIFIER_SECRET || !WASM_HASH_PATTERN.test(wasmHash)) return "unknown";
+    try {
+      const verifier = StellarSdk.Keypair.fromSecret(cfg.VERIFIER_SECRET).publicKey();
+      const tx = new StellarSdk.TransactionBuilder(new StellarSdk.Account(DUMMY_SIM_SOURCE, "0"), {
+        fee: SIM_BASE_FEE,
+        networkPassphrase: cfg.STELLAR_NETWORK_PASSPHRASE,
+      })
+        .addOperation(
+          new StellarSdk.Contract(cfg.VERDICTS_CONTRACT_ID).call(
+            "get",
+            StellarSdk.nativeToScVal(Buffer.from(wasmHash, "hex"), { type: "bytes" }),
+            new StellarSdk.Address(verifier).toScVal(),
+          ),
+        )
+        .setTimeout(REGISTRY_SIM_TIMEOUT_SECONDS)
+        .build();
+      const sim = await this.server(cfg.STELLAR_NETWORK).simulateTransaction(tx);
+      if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result) return "unknown";
+      const record = StellarSdk.scValToNative(sim.result.retval) as { level: number; evidence_uri: string | Buffer } | null;
+      if (!record) return null;
+      const level = (Object.keys(VERDICT_LEVEL_CODE) as RecordableLevel[]).find((l) => VERDICT_LEVEL_CODE[l] === record.level);
+      return level ? { level, evidenceUri: String(record.evidence_uri) } : "unknown";
+    } catch {
+      return "unknown";
+    }
+  }
+
   /** Reads are allowed on mainnet (read-only lookups); writes only on the configured network. */
   private assertNetwork(network: string, write = false) {
     const expected = env().STELLAR_NETWORK;

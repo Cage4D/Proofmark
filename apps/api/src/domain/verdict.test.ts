@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveLevel, guardDecision, levelLabel, levelReason, staleness } from "./verdict";
+import { deriveLevel, deriveVerdict, guardDecision, levelLabel, levelReason, staleness } from "./verdict";
 
 describe("deriveLevel", () => {
   it("returns BUILT_IN for stellar asset contracts", () => {
@@ -33,8 +33,11 @@ describe("deriveLevel", () => {
     ])).toBe("MISMATCH");
   });
 
-  it("keeps previous level on rebuild infra error", () => {
-    expect(deriveLevel([{ method: "SEP58_REBUILD", status: "ERROR" }], { previousLevel: "ATTESTED" })).toBe("ATTESTED");
+  it.each(["QUEUED", "RUNNING", "ERROR"] as const)("ignores a rebuild that is %s", (status) => {
+    expect(deriveLevel([
+      { method: "SEP55_ATTESTATION", status: "PASSED" },
+      { method: "SEP58_REBUILD", status },
+    ])).toBe("ATTESTED");
   });
 
   it("returns NONE when no proof exists", () => {
@@ -43,6 +46,36 @@ describe("deriveLevel", () => {
       { method: "SEP55_ATTESTATION", status: "NOT_APPLICABLE" },
       { method: "SEP58_REBUILD", status: "NOT_APPLICABLE" },
     ])).toBe("NONE");
+  });
+});
+
+describe("a rebuild that matches, for a contract that names a repo", () => {
+  const sourceRepo = "github:acme/vault";
+  const rebuilt = (sourceUri: string) => [
+    { method: "SEP55_ATTESTATION" as const, status: "FAILED" as const, details: { reason: "not_found" } },
+    { method: "SEP58_REBUILD" as const, status: "PASSED" as const, details: { sourceUri } },
+  ];
+
+  it("is not verified when the archive comes from somewhere else", () => {
+    const verdict = deriveVerdict(rebuilt("https://evil.example/source.tar.gz"), { sourceRepo });
+    expect(verdict.level).toBe("NONE");
+    expect(verdict.reason).toBe("This contract says it comes from github:acme/vault, but nothing from that repo backs it up.");
+  });
+
+  it("is verified when the archive is a release of that repo", () => {
+    const verdict = deriveVerdict(rebuilt("https://github.com/acme/vault/releases/download/v1/source.tar.gz"), { sourceRepo });
+    expect(verdict).toEqual({ level: "MATCHED", reason: "We rebuilt this from github:acme/vault and got identical code." });
+  });
+
+  it("is verified when GitHub signed a record for that repo, and only then names a commit", () => {
+    const verdict = deriveVerdict(
+      [
+        { method: "SEP55_ATTESTATION", status: "PASSED", details: { gitCommit: "9f2c1ab1234" } },
+        { method: "SEP58_REBUILD", status: "PASSED", details: { sourceUri: "https://elsewhere.example/source.tar.gz" } },
+      ],
+      { sourceRepo },
+    );
+    expect(verdict).toEqual({ level: "MATCHED", reason: "We rebuilt this from github:acme/vault at 9f2c1ab and got identical code." });
   });
 });
 
@@ -56,6 +89,19 @@ describe("guardDecision", () => {
 
   it("warns on unverified", () => {
     expect(guardDecision([{ level: "MATCHED" }, { level: "NONE" }]).decision).toBe("WARN");
+  });
+
+  it("counts in plain English", () => {
+    expect(guardDecision([{ level: "NONE" }]).summary).toBe("1 contract in this transaction has no build proof.");
+    expect(guardDecision([{ level: "NONE" }, { level: "NONE" }]).summary).toBe("2 contracts in this transaction have no build proof.");
+  });
+
+  it("never calls a transaction verified when it found no contract", () => {
+    expect(guardDecision([]).decision).toBe("WARN");
+  });
+
+  it("says so when everything is built into Stellar", () => {
+    expect(guardDecision([{ level: "BUILT_IN" }]).summary).toContain("built into Stellar");
   });
 
   it("ok when all verified/built-in", () => {

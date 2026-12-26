@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { CheckMethod, CheckStatus, Network } from "@proofmark/shared";
+import { isDeepStrictEqual } from "node:util";
 import { ApiError } from "../common/api-error";
 import { STALENESS_WINDOW_MS } from "../domain/verdict";
 import { PrismaService } from "../prisma/prisma.service";
@@ -8,6 +9,14 @@ import { RebuildDispatcherService } from "./rebuild-dispatcher.service";
 import { StellarExpertService } from "./stellar-expert.service";
 import { VerdictStoreService } from "./verdict-store.service";
 import { asRecord, toInputJson } from "./verification.mappers";
+
+/** A rebuild takes minutes and the workflow stops at 20, so anything older than this was lost. */
+const LOST_CHECK_MS = 30 * 60 * 1000;
+/** Looking at a contract may retry a check that couldn't finish, but not on every look. */
+const RETRY_AFTER_MS = 60 * 60 * 1000;
+/** Anyone can upload new code and ask about it, and each rebuild costs a GitHub runner. */
+const MAX_REBUILDS_PER_HOUR = 20;
+const QUEUE_FULL = "Too many rebuilds are waiting. Try again in an hour.";
 
 @Injectable()
 export class CheckRunnerService {
@@ -25,7 +34,12 @@ export class CheckRunnerService {
 
   findActiveCheck(network: Network, wasmHash: string) {
     return this.prisma.checkRun.findFirst({
-      where: { network, wasmHash, status: { in: ["QUEUED", "RUNNING"] } },
+      where: {
+        network,
+        wasmHash,
+        status: { in: ["QUEUED", "RUNNING"] },
+        createdAt: { gte: new Date(Date.now() - LOST_CHECK_MS) },
+      },
     });
   }
 
@@ -41,6 +55,12 @@ export class CheckRunnerService {
       where: { network, wasmHash },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  /** True when a check couldn't finish last time and enough time has passed to try again. */
+  async shouldRetry(network: Network, wasmHash: string): Promise<boolean> {
+    const checks = await this.verdictStore.latestChecks(network, wasmHash);
+    return checks.some((c) => c.status === "ERROR" && olderThan(c.createdAt, RETRY_AFTER_MS));
   }
 
   async runChecks(
@@ -66,7 +86,7 @@ export class CheckRunnerService {
 
     await this.runSep55Check(network, wasmHash, wasm.sourceRepo, opts.forceRebuild);
     await this.runSep58Check(network, contractId, wasmHash, wasm.sourceRepo, asRecord(wasm.build), opts.forceRebuild);
-    await this.verdictStore.refreshVerdict(network, contractId, wasmHash);
+    await this.verdictStore.refreshVerdict(network, contractId, wasmHash, { syncOnchain: opts.forceRebuild });
   }
 
   private async runSep55Check(
@@ -129,19 +149,39 @@ export class CheckRunnerService {
     }
 
     const existing = await this.verdictStore.latestCheck(network, wasmHash, "SEP58_REBUILD");
-    const shouldQueue = forceRebuild || !existing || existing.status === "ERROR";
+    const waiting = existing?.status === "QUEUED" || existing?.status === "RUNNING";
+    if (waiting && !olderThan(existing!.createdAt, LOST_CHECK_MS)) return;
+
+    const shouldQueue =
+      forceRebuild || !existing || waiting || (existing.status === "ERROR" && olderThan(existing.createdAt, RETRY_AFTER_MS));
     const stillFresh =
       Boolean(existing?.finishedAt) &&
       this.isFresh(existing!.finishedAt!) &&
       (existing!.status === "PASSED" || existing!.status === "FAILED");
 
     if (shouldQueue && !stillFresh) {
+      if (await this.isRebuildQueueFull()) {
+        await this.createCheck(network, wasmHash, "SEP58_REBUILD", "ERROR", QUEUE_FULL, {}, true);
+        return;
+      }
       const check = await this.createCheck(network, wasmHash, "SEP58_REBUILD", "QUEUED", "Rebuild queued.", {
         sourceRepo,
         contractId,
       });
       await this.rebuildDispatcher.dispatch(check.id, network, wasmHash, contractId);
     }
+  }
+
+  private async isRebuildQueueFull(): Promise<boolean> {
+    const recent = await this.prisma.checkRun.count({
+      where: {
+        method: "SEP58_REBUILD",
+        status: { not: "NOT_APPLICABLE" },
+        NOT: { summary: QUEUE_FULL },
+        createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+      },
+    });
+    return recent >= MAX_REBUILDS_PER_HOUR;
   }
 
   private async upsertCheck(
@@ -154,7 +194,11 @@ export class CheckRunnerService {
     if (existing && (existing.status === "QUEUED" || existing.status === "RUNNING") && !data.finished) {
       return existing;
     }
-    if (existing && existing.status === data.status && data.status !== "ERROR") {
+    const unchanged =
+      existing?.status === data.status &&
+      existing.summary === data.summary &&
+      isDeepStrictEqual(asRecord(existing.details) ?? {}, JSON.parse(JSON.stringify(data.details)));
+    if (existing && unchanged && data.status !== "ERROR") {
       return existing;
     }
     return this.createCheck(network, wasmHash, method, data.status, data.summary, data.details, data.finished);
@@ -182,4 +226,8 @@ export class CheckRunnerService {
       },
     });
   }
+}
+
+function olderThan(date: Date, ms: number): boolean {
+  return Date.now() - date.getTime() > ms;
 }

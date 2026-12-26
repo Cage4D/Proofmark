@@ -53,12 +53,20 @@ export const ContractInfo = z.object({
   isBuiltIn: z.boolean(),
 });
 
+/** Different code we checked at the same address before: the contract was upgraded since. */
+export const PreviousCode = z.object({
+  wasmHash: z.string(),
+  level: Level,
+  lastCheckedAt: z.string(),
+});
+
 export const ContractDetail = z.object({
   contract: ContractInfo,
   wasm: WasmInfo.nullable(),
   verdict: Verdict,
   checks: z.array(Check),
   sharedWith: z.array(ContractInfo).optional(),
+  previousCode: PreviousCode.nullable().optional(),
 });
 
 export const WasmDetail = z.object({
@@ -83,6 +91,7 @@ export const GuardContract = z.object({
   label: z.string(),
   reason: z.string(),
   isBuiltIn: z.boolean(),
+  previousCode: PreviousCode.nullable().optional(),
 });
 
 export const GuardResult = z.object({
@@ -117,9 +126,13 @@ export const Stats = z.object({
 });
 
 export const Health = z.object({
+  /** False when the database can't be reached. Lookups still need Stellar, reported in `rpc`. */
   ok: z.boolean(),
   network: Network,
   time: z.string(),
+  db: z.enum(["ok", "down"]).optional(),
+  rpc: z.enum(["ok", "down"]).optional(),
+  latestLedger: z.number().nullable().optional(),
 });
 
 export const DemoContract = z.object({
@@ -147,7 +160,7 @@ export const GuardInspectRequest = z.object({
 });
 
 export const GuardSubmittedRequest = z.object({
-  txHash: z.string().min(1),
+  txHash: z.string().regex(/^[0-9a-f]{64}$/i, "must be a transaction hash (64 hex characters)"),
 });
 
 export const DemoFundRequest = z.object({
@@ -194,6 +207,7 @@ export type Verdict = z.infer<typeof Verdict>;
 export type Check = z.infer<typeof Check>;
 export type WasmInfo = z.infer<typeof WasmInfo>;
 export type ContractInfo = z.infer<typeof ContractInfo>;
+export type PreviousCode = z.infer<typeof PreviousCode>;
 export type ContractDetail = z.infer<typeof ContractDetail>;
 export type WasmDetail = z.infer<typeof WasmDetail>;
 export type LookupResult = z.infer<typeof LookupResult>;

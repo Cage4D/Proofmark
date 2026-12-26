@@ -35,13 +35,9 @@ export class ContractResolverService {
       });
       if (!hasVerdict) await this.verdictStore.storeBuiltInVerdict(network, trimmed);
     }
-    // A contract seen for the first time runs its checks inside ensureWasmRecord before this
-    // row exists, so derive and store a verdict now instead of waiting for a rebuild callback.
-    if (info.wasmHash) {
-      const hasVerdict = await this.prisma.verdict.findFirst({
-        where: { network, contractId: contract.contractId },
-      });
-      if (!hasVerdict) await this.verdictStore.refreshVerdict(network, contract.contractId, info.wasmHash);
+    // First time we see this contract, or its code was upgraded: check the code it runs now.
+    if (info.wasmHash && !(await this.verdictStore.findVerdict(network, contract.contractId, info.wasmHash))) {
+      await this.checkRunner.runChecks(network, contract.contractId, info.wasmHash, { forceRebuild: false });
     }
     return { contractId: contract.contractId };
   }
@@ -57,7 +53,8 @@ export class ContractResolverService {
 
   // Re-reads the on-chain Wasm's metadata and overwrites the cached row. Used by
   // "Check again" so rows stored before the parser read every metadata section
-  // pick up fields (like source_repo) without a fresh database.
+  // pick up fields (like source_repo) without a fresh database. gitCommit is left out on
+  // purpose: a contract can claim any commit, so it only comes from GitHub's signed record.
   async refreshWasmMeta(network: Network, wasmHash: string) {
     const bytes = await this.stellar.getWasmBytes(network, wasmHash);
     const entries = parseMetaEntriesFromWasm(bytes);
@@ -70,7 +67,6 @@ export class ContractResolverService {
         sizeBytes: bytes.length,
         sourceRepo: meta.sourceRepo,
         homeDomain: meta.homeDomain,
-        gitCommit: meta.gitCommit,
         build: buildJson,
       },
       create: {
@@ -79,7 +75,6 @@ export class ContractResolverService {
         sizeBytes: bytes.length,
         sourceRepo: meta.sourceRepo,
         homeDomain: meta.homeDomain,
-        gitCommit: meta.gitCommit,
         build: buildJson,
       },
     });
@@ -91,6 +86,8 @@ export class ContractResolverService {
     known?: { wasmHash: string | null; isBuiltIn: boolean },
   ) {
     const info = known ?? (await this.stellar.getContractWasmHash(network, contractId));
+    // Contract.wasmHash references Wasm.hash, so the Wasm row must exist first.
+    if (info.wasmHash) await this.ensureWasmRecord(network, info.wasmHash);
     const contract = await this.prisma.contract.upsert({
       where: { network_contractId: { network, contractId } },
       update: { wasmHash: info.wasmHash, isBuiltIn: info.isBuiltIn },
@@ -98,21 +95,24 @@ export class ContractResolverService {
     });
 
     if (info.isBuiltIn) {
-      await this.verdictStore.storeBuiltInVerdict(network, contractId);
       const verdict = await this.verdictStore.currentVerdict(network, contractId, null);
-      return { contract: toContractInfo({ ...contract, isBuiltIn: true, wasmHash: null }), verdict };
+      return { contract: toContractInfo({ ...contract, isBuiltIn: true, wasmHash: null }), verdict, previousCode: null };
     }
     if (!info.wasmHash) {
       const verdict = await this.verdictStore.currentVerdict(network, contractId, null);
-      return { contract: toContractInfo(contract), verdict };
+      return { contract: toContractInfo(contract), verdict, previousCode: null };
     }
 
-    await this.ensureWasmRecord(network, info.wasmHash);
-    await this.checkRunner.runChecks(network, contractId, info.wasmHash, { forceRebuild: false });
+    const stored = await this.verdictStore.findVerdict(network, contractId, info.wasmHash);
+    const retry = stored?.level === "NONE" && (await this.checkRunner.shouldRetry(network, info.wasmHash));
+    if (!stored || retry) {
+      await this.checkRunner.runChecks(network, contractId, info.wasmHash, { forceRebuild: false });
+    }
     const verdict = await this.verdictStore.currentVerdict(network, contractId, info.wasmHash);
     const fresh = await this.prisma.contract.findUniqueOrThrow({
       where: { network_contractId: { network, contractId } },
     });
-    return { contract: toContractInfo(fresh), verdict };
+    const previousCode = await this.verdictStore.previousCode(network, contractId, info.wasmHash);
+    return { contract: toContractInfo(fresh), verdict, previousCode };
   }
 }

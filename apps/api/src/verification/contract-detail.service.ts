@@ -38,6 +38,7 @@ export class ContractDetailService {
       wasm: wasm ? toWasmInfo(wasm, verdict) : null,
       verdict,
       checks: checks.map(toCheck),
+      previousCode: await this.verdictStore.previousCode(network, contractId, contract.wasmHash),
       sharedWith: sharedContracts.map(toContractInfo),
     };
   }

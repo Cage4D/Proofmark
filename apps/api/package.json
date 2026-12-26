@@ -22,10 +22,12 @@
     "@nestjs/platform-express": "^11.1.6",
     "@prisma/client": "^6.16.2",
     "@proofmark/shared": "workspace:*",
+    "@sigstore/core": "^3.2.1",
     "@stellar/stellar-sdk": "^14.6.1",
     "dotenv": "^17.2.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sigstore": "^4.1.1",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -35,8 +37,8 @@
     "@types/node": "^24.6.0",
     "prisma": "^6.16.2",
     "ts-node": "^10.9.2",
+    "tsx": "^4.19.0",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4",
-    "tsx": "^4.19.0"
+    "vitest": "^3.2.4"
   }
 }
