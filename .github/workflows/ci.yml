@@ -18,6 +18,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @proofmark/shared build
       - run: pnpm --filter @proofmark/api prisma:generate
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
@@ -26,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        contract: [verdicts, orbit-vault, orbit-vault-copycat]
+        path: [contracts/verdicts, contracts/orbit-vault, contracts/orbit-vault-copycat, examples/refuse-unverified]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --manifest-path contracts/${{ matrix.contract }}/Cargo.toml
+      - run: cargo test --manifest-path ${{ matrix.path }}/Cargo.toml
