@@ -1,5 +1,5 @@
 import {
-  Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative,
+  Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import type { DemoConfig } from "@proofmark/shared";
 import { api, apiErrorStatus } from "./api";
@@ -29,6 +29,17 @@ async function loadAccount(config: DemoConfig, address: string) {
   }
 }
 
+/** Asked over RPC, because Horizon answers 404 for a new account and the browser logs that as an error. */
+async function accountExists(config: DemoConfig, address: string): Promise<boolean> {
+  const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+  const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
+  try {
+    return (await rpcServer(config).getLedgerEntries(key)).entries.length > 0;
+  } catch {
+    throw new SetupError("Stellar testnet isn't answering right now. Try again in a minute.");
+  }
+}
+
 type Account = NonNullable<Awaited<ReturnType<typeof loadAccount>>>;
 
 const usdcLine = (config: DemoConfig, account: Account) =>
@@ -47,7 +58,7 @@ export async function setUpAccount(config: DemoConfig, keypair: Keypair, onStep:
   const address = keypair.publicKey();
 
   onStep("friendbot");
-  if (!(await loadAccount(config, address))) {
+  if (!(await accountExists(config, address))) {
     const funded = await fetch(`https://friendbot.stellar.org?addr=${encodeURIComponent(address)}`).catch(() => null);
     if (!funded?.ok) throw new SetupError("The testnet faucet isn't answering right now. Try again in a minute.");
   }
@@ -114,8 +125,8 @@ export async function readVaultBalance(config: DemoConfig, vaultId: string, of: 
   }
 }
 
-export function signLocally(xdr: string, secret: string): string {
-  const tx = TransactionBuilder.fromXDR(xdr, networkPassphrase);
+export function signLocally(unsignedXdr: string, secret: string): string {
+  const tx = TransactionBuilder.fromXDR(unsignedXdr, networkPassphrase);
   tx.sign(Keypair.fromSecret(secret));
   return tx.toXDR();
 }
