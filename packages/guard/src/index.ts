@@ -1,7 +1,7 @@
 /** The five answers Proofmark gives about a contract's code. */
 export type Level = "MATCHED" | "ATTESTED" | "BUILT_IN" | "NONE" | "MISMATCH";
 
-/** OK: let the person sign. WARN: some code has no build proof. BLOCK: some code isn't its published source. */
+/** OK: let the person sign. WARN: some code has no build proof, or money goes to an address the call doesn't name. BLOCK: some code isn't its published source. */
 export type Decision = "OK" | "WARN" | "BLOCK";
 
 export type GuardContract = {
@@ -38,6 +38,8 @@ export type GuardResult = {
   /** IDs of the contracts behind a WARN or BLOCK. */
   blockedBy: string[];
   moves?: TokenMove[];
+  /** The moves that pay an address the call doesn't name, whoever wrote the code. Always empty on an OK. */
+  unexpected?: TokenMove[];
   checkedAt: string;
   /** SHA-256 of the transaction text that was checked. */
   unsignedTxXdrHash: string;
@@ -92,9 +94,10 @@ function isResult(value: unknown): value is GuardResult {
   );
 }
 
-/** The decision has to follow from the contracts listed, whatever the server says. */
-function agreesWithItself({ decision, contracts }: GuardResult): boolean {
+/** The decision has to follow from what is listed, whatever the server says. */
+function agreesWithItself({ decision, contracts, unexpected }: GuardResult): boolean {
   if (contracts.some((c) => c.level === "MISMATCH")) return decision === "BLOCK";
+  if (unexpected?.length && decision === "OK") return false;
   if (contracts.length === 0 || contracts.some((c) => c.level === "NONE")) return decision !== "OK";
   return true;
 }
@@ -159,14 +162,47 @@ export type GuardedSignOptions<Signed> = InspectTransactionOptions & {
   sign: (xdr: string) => Promise<Signed> | Signed;
   /** Shows a WARN or BLOCK to the person. Return true to sign a WARN anyway. A BLOCK is never signed. */
   onWarning: (result: GuardResult) => Promise<boolean> | boolean;
+  /**
+   * Runs when the transaction calls no contract, such as an ordinary payment, so there is no code to check.
+   * Return true to sign it. Without this, guardedSign throws a GuardError with the code NO_CONTRACT_CALL.
+   */
+  onNoContract?: (xdr: string) => Promise<boolean> | boolean;
 };
 
 /** Checks first, then signs. Throws NotSignedError when the transaction wasn't signed. */
 export async function guardedSign<Signed>(xdr: string, opts: GuardedSignOptions<Signed>): Promise<Signed> {
-  const result = await inspectTransaction(xdr, opts);
+  let result: GuardResult;
+  try {
+    result = await inspectTransaction(xdr, opts);
+  } catch (error) {
+    const unchecked = error instanceof GuardError && error.code === "NO_CONTRACT_CALL";
+    if (unchecked && (await opts.onNoContract?.(xdr)) === true) return opts.sign(xdr);
+    throw error;
+  }
   if (result.decision !== "OK") {
     const accepted = await opts.onWarning(result);
     if (shouldBlock(result) || accepted !== true) throw new NotSignedError(result);
   }
   return opts.sign(xdr);
+}
+
+const NETWORKS: Record<string, InspectTransactionOptions["network"]> = {
+  "Test SDF Network ; September 2015": "testnet",
+  "Public Global Stellar Network ; September 2015": "mainnet",
+};
+
+/**
+ * Puts the check inside a wallet's own signing function and keeps its shape, so nothing that calls it has to change.
+ * Fits `signTransaction` from Stellar Wallets Kit, Freighter and the Stellar SDK's contract client.
+ * The network comes from the `networkPassphrase` each call is made with.
+ */
+export function guardSigner<Options extends { networkPassphrase?: string }, Signed>(
+  signTransaction: (xdr: string, options?: Options) => Promise<Signed> | Signed,
+  opts: Omit<GuardedSignOptions<Signed>, "sign" | "network">,
+): (xdr: string, options?: Options) => Promise<Signed> {
+  return async (xdr, options) => {
+    const network = NETWORKS[options?.networkPassphrase ?? ""];
+    if (!network) throw new GuardError("Pass the networkPassphrase of Stellar testnet or mainnet.", "UNKNOWN_NETWORK");
+    return guardedSign(xdr, { ...opts, network, sign: (checked) => signTransaction(checked, options) });
+  };
 }

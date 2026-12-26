@@ -8,7 +8,7 @@ export const Decision = z.enum(["OK", "WARN", "BLOCK"]);
 
 export const ApiError = z.object({
   error: z.object({
-    code: z.enum(["BAD_REQUEST", "NOT_FOUND", "RPC_DOWN", "RATE_LIMITED", "REBUILD_FAILED", "INTERNAL", "UNAUTHORIZED", "CONFLICT", "INVALID_TX"]),
+    code: z.enum(["BAD_REQUEST", "NOT_FOUND", "RPC_DOWN", "RATE_LIMITED", "REBUILD_FAILED", "INTERNAL", "UNAUTHORIZED", "CONFLICT", "INVALID_TX", "NO_CONTRACT_CALL"]),
     message: z.string(),
     details: z.record(z.string(), z.unknown()).optional(),
   }),
@@ -120,6 +120,8 @@ export const GuardResult = z.object({
   contracts: z.array(GuardContract),
   blockedBy: z.array(z.string()),
   moves: z.array(TokenMove).optional(),
+  /** The moves that pay an address the call doesn't name. Any of these makes the decision at least WARN. */
+  unexpected: z.array(TokenMove).optional(),
   checkedAt: z.string(),
   unsignedTxXdrHash: z.string(),
 });

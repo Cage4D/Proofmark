@@ -7,7 +7,7 @@ import { errorMessage } from "../common/error-utils";
 import { retry } from "../common/retry";
 import { env } from "../config";
 import { isContractId } from "../domain/hash";
-import { readTokenMoves } from "../domain/token-moves";
+import { namedAddresses, readTokenMoves, unexpectedMoves } from "../domain/token-moves";
 
 // Stellar Registry defaults (stellar-registry-build 0.3.1, verified_contract_id).
 const REGISTRY_DEFAULTS = {
@@ -37,7 +37,7 @@ const VERDICT_LEVEL_CODE = {
 
 export type RecordableLevel = keyof typeof VERDICT_LEVEL_CODE;
 export type FootprintContract = { contractId: string; wasmHash: string | null; isBuiltIn: boolean };
-export type Simulation = { contracts: FootprintContract[]; moves: TokenMove[] };
+export type Simulation = { contracts: FootprintContract[]; moves: TokenMove[]; unexpected: TokenMove[] };
 
 @Injectable()
 export class StellarService {
@@ -126,7 +126,7 @@ export class StellarService {
       const tx = "innerTransaction" in parsed ? parsed.innerTransaction : parsed;
       const ops = tx.operations;
       if (ops.length !== 1 || ops[0].type !== "invokeHostFunction") {
-        throw new ApiError(400, "INVALID_TX", NO_CONTRACT_CALL);
+        throw new ApiError(400, "NO_CONTRACT_CALL", NO_CONTRACT_CALL);
       }
       const invoked = extractInvokedContractId(ops[0]);
       if (!invoked) {
@@ -166,7 +166,10 @@ export class StellarService {
       }
 
       contracts.sort((a, b) => (a.contractId === invoked ? -1 : b.contractId === invoked ? 1 : 0));
-      return { contracts, moves: readTokenMoves(sim.events ?? [], this.passphrase(network)) };
+      const moves = readTokenMoves(sim.events ?? [], this.passphrase(network));
+      const signer = ops[0].source ?? tx.source;
+      const named = namedAddresses(ops[0].func.invokeContract().args());
+      return { contracts, moves, unexpected: unexpectedMoves(moves, [signer, tx.source, ...named, ...contractIds]) };
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw this.wrapRpcError(error, network);

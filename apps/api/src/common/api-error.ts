@@ -7,7 +7,8 @@ export type ApiErrorCode =
   | "INTERNAL"
   | "UNAUTHORIZED"
   | "CONFLICT"
-  | "INVALID_TX";
+  | "INVALID_TX"
+  | "NO_CONTRACT_CALL";
 
 export class ApiError extends Error {
   constructor(

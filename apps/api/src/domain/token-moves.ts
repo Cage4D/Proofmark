@@ -37,6 +37,35 @@ function readAsset(name: unknown, contractId: string, passphrase: string): Stell
   }
 }
 
+/** A muxed address (M…) is a label on an ordinary account, so compare the account itself. */
+function baseAddress(id: string): string {
+  return StellarSdk.StrKey.isValidMed25519PublicKey(id)
+    ? StellarSdk.MuxedAccount.fromAddress(id, "0").baseAccount().accountId()
+    : id;
+}
+
+/** Every address written in a call's arguments, however deep: what the person was asked to agree to. */
+export function namedAddresses(args: StellarSdk.xdr.ScVal[]): string[] {
+  return args.flatMap((arg) => {
+    switch (arg.switch().name) {
+      case "scvAddress": return [StellarSdk.Address.fromScVal(arg).toString()];
+      case "scvString": return [arg.str().toString()];
+      case "scvVec": return namedAddresses(arg.vec() ?? []);
+      case "scvMap": return namedAddresses((arg.map() ?? []).flatMap((entry) => [entry.key(), entry.val()]));
+      default: return [];
+    }
+  });
+}
+
+/**
+ * The moves that pay someone the person was never told about. `known` holds the signer, the addresses
+ * the call names and the contracts it runs. Proof of source can't catch this: code that skims a fee can be published too.
+ */
+export function unexpectedMoves(moves: TokenMove[], known: Iterable<string>): TokenMove[] {
+  const expected = new Set([...known].map(baseAddress));
+  return moves.filter((move) => move.to !== null && !expected.has(baseAddress(move.to)));
+}
+
 /**
  * What a simulated transaction moves, from the events of the asset contracts built into Stellar.
  * Tokens with their own custom code are left out: such a contract can announce any transfer it likes.

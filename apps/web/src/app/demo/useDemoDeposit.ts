@@ -39,6 +39,7 @@ function toGuardState(result: GuardResult, config: DemoConfig, account: string):
     decision: result.decision,
     summary: result.summary,
     moves: result.moves,
+    unexpected: result.unexpected,
     account,
     contracts: result.contracts.map((c) => ({ ...c, name: names.get(c.contractId) ?? "Unnamed contract" })),
   };

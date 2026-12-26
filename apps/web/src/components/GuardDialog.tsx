@@ -19,7 +19,7 @@ export type GuardRow = Pick<GuardContract, "contractId" | "level" | "isBuiltIn">
 export type GuardState =
   | { status: "checking" }
   | { status: "failed"; message: string }
-  | { status: "ready"; decision: Decision; summary: string; contracts: GuardRow[]; moves?: TokenMove[]; account?: string };
+  | { status: "ready"; decision: Decision; summary: string; contracts: GuardRow[]; moves?: TokenMove[]; unexpected?: TokenMove[]; account?: string };
 
 type GuardFinding = Extract<GuardState, { status: "ready" }>;
 
@@ -45,7 +45,22 @@ function ContractRow({ row, short, network }: { row: GuardRow; short?: boolean; 
   );
 }
 
-function StopAlert({ decision, contracts }: { decision: Decision; contracts: GuardRow[] }) {
+function describePayments(moves: TokenMove[]) {
+  return moves.length === 1
+    ? `${moves[0].amount} ${moves[0].asset} goes to an address this call doesn't name`
+    : `${moves.length} payments go to addresses this call doesn't name`;
+}
+
+function describeUnproven(count: number) {
+  return count === 1 ? "1 contract here has no build proof" : `${count} contracts here have no build proof`;
+}
+
+function StopAlert({ decision, contracts, moves = [], unexpected = [] }: {
+  decision: Decision;
+  contracts: GuardRow[];
+  moves?: TokenMove[];
+  unexpected?: TokenMove[];
+}) {
   if (decision === "OK") return null;
   if (decision === "BLOCK") {
     return <div className="pm-alert alert-bad">This contract&apos;s code does not match its published source.</div>;
@@ -53,9 +68,12 @@ function StopAlert({ decision, contracts }: { decision: Decision; contracts: Gua
   const unproven = contracts.filter((c) => c.level === "NONE");
   return (
     <div className="pm-alert">
-      {unproven.length === 1
-        ? `${unproven[0].name} isn't verified. Nobody has shown this code matches a published source.`
-        : `${unproven.length} contracts aren't verified. Nobody has shown their code matches a published source.`}
+      <div>
+        {unproven.length === 1 && <p>{unproven[0].name} isn&apos;t verified. Nobody has shown this code matches a published source.</p>}
+        {unproven.length > 1 && <p>{unproven.length} contracts aren&apos;t verified. Nobody has shown their code matches a published source.</p>}
+        {unexpected.length > 0 && <p>{describePayments(unexpected)}. Don&apos;t sign unless you expected that.</p>}
+        {unexpected.length === 0 && moves.length > 0 && <p>The Stellar assets it moves don&apos;t go to any unnamed address.</p>}
+      </div>
     </div>
   );
 }
@@ -68,9 +86,12 @@ export function GuardFindings({ result, network }: { result: GuardFinding; netwo
   return (
     <>
       <p className="pm-dialog__lede">{result.summary}</p>
-      <StopAlert decision={result.decision} contracts={contracts} />
+      <StopAlert decision={result.decision} contracts={contracts} moves={result.moves} unexpected={result.unexpected} />
       <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} network={network} />)}</ul>
-      {result.moves && <TokenMoves moves={result.moves} account={result.account} names={names} />}
+      {result.moves && <TokenMoves moves={result.moves} unexpected={result.unexpected} account={result.account} names={names} />}
+      {contracts.some((c) => isVerified(c.level)) && (
+        <p className="guard-limit">Verified means the code matches its published source. It doesn&apos;t mean the code is safe.</p>
+      )}
     </>
   );
 }
@@ -112,7 +133,7 @@ export function GuardDialog({ state, acknowledged = false, signing = false, safe
             {ready.decision === "WARN" && (
               <label className="pm-check">
                 <input type="checkbox" checked={acknowledged} onChange={(e) => onAcknowledge?.(e.target.checked)} />
-                {unproven === 1 ? "I understand 1 contract here has no build proof." : `I understand ${unproven} contracts here have no build proof.`}
+                I understand {[unproven > 0 && describeUnproven(unproven), ready.unexpected?.length && describePayments(ready.unexpected)].filter(Boolean).join(", and ")}.
               </label>
             )}
           </>

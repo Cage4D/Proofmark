@@ -102,7 +102,7 @@ describe("StellarService", () => {
     });
   });
 
-  it("rejects non-InvokeHostFunction transactions in simulateFootprint with 400 INVALID_TX", async () => {
+  it("rejects non-InvokeHostFunction transactions in simulateFootprint with 400 NO_CONTRACT_CALL", async () => {
     const account = new StellarSdk.Account(SOURCE_ACCOUNT, "0");
     const paymentTx = new StellarSdk.TransactionBuilder(account, {
       fee: StellarSdk.BASE_FEE,
@@ -121,11 +121,11 @@ describe("StellarService", () => {
     const svc = new StellarService();
     await expect(svc.simulateFootprint(paymentTx.toXDR())).rejects.toMatchObject({
       status: 400,
-      code: "INVALID_TX",
+      code: "NO_CONTRACT_CALL",
     });
   });
 
-  it("extracts footprint contracts and puts the invoked contract first", async () => {
+  it("puts the invoked contract first, and picks out a payment the call doesn't name", async () => {
     const account = new StellarSdk.Account(SOURCE_ACCOUNT, "0");
     const contract = new StellarSdk.Contract(CONTRACT_A);
     const invokeTx = new StellarSdk.TransactionBuilder(account, {
@@ -151,7 +151,28 @@ describe("StellarService", () => {
       }),
     );
 
+    const stranger = StellarSdk.Keypair.random().publicKey();
+    const pays = (to: string) =>
+      new StellarSdk.xdr.DiagnosticEvent({
+        inSuccessfulContractCall: true,
+        event: new StellarSdk.xdr.ContractEvent({
+          ext: new StellarSdk.xdr.ExtensionPoint(0),
+          contractId: StellarSdk.StrKey.decodeContract(StellarSdk.Asset.native().contractId(TESTNET_PASSPHRASE)) as never,
+          type: StellarSdk.xdr.ContractEventType.contract(),
+          body: new StellarSdk.xdr.ContractEventBody(0, new StellarSdk.xdr.ContractEventV0({
+            topics: [
+              StellarSdk.nativeToScVal("transfer", { type: "symbol" }),
+              new StellarSdk.Address(SOURCE_ACCOUNT).toScVal(),
+              new StellarSdk.Address(to).toScVal(),
+              StellarSdk.nativeToScVal("native"),
+            ],
+            data: StellarSdk.nativeToScVal(10_000_000n, { type: "i128" }),
+          })),
+        }),
+      });
+
     vi.spyOn(StellarSdk.rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
+      events: [pays(CONTRACT_A), pays(stranger)],
       transactionData: {
         build: () => ({
           resources: () => ({
@@ -169,7 +190,9 @@ describe("StellarService", () => {
       id === CONTRACT_A ? { wasmHash: WASM_HASH, isBuiltIn: false } : { wasmHash: null, isBuiltIn: true },
     );
 
-    const { contracts } = await svc.simulateFootprint(invokeTx.toXDR());
+    const { contracts, moves, unexpected } = await svc.simulateFootprint(invokeTx.toXDR());
+    expect(moves).toHaveLength(2);
+    expect(unexpected).toEqual([{ asset: "XLM", issuer: null, amount: "1", from: SOURCE_ACCOUNT, to: stranger }]);
     expect(contracts).toEqual([
       { contractId: CONTRACT_A, wasmHash: WASM_HASH, isBuiltIn: false },
       { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },

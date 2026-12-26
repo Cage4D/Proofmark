@@ -15,6 +15,7 @@ describe("GuardService", () => {
     const stellar = {
       simulateFootprint: vi.fn().mockResolvedValue({
         moves: [],
+        unexpected: [],
         contracts: [
           { contractId: CONTRACT_A, wasmHash: "b".repeat(64), isBuiltIn: false },
           { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
@@ -55,6 +56,7 @@ describe("GuardService", () => {
     const stellar = {
       simulateFootprint: vi.fn().mockResolvedValue({
         moves: [],
+        unexpected: [],
         contracts: [
           { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
           { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },
@@ -88,6 +90,7 @@ describe("GuardService", () => {
     const stellar = {
       simulateFootprint: vi.fn().mockResolvedValue({
         moves: [],
+        unexpected: [],
         contracts: [
           { contractId: CONTRACT_A, wasmHash: "a".repeat(64), isBuiltIn: false },
           { contractId: CONTRACT_B, wasmHash: null, isBuiltIn: true },

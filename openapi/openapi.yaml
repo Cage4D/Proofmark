@@ -90,7 +90,7 @@ components:
           properties:
             code:
               type: string
-              enum: [BAD_REQUEST, NOT_FOUND, RPC_DOWN, RATE_LIMITED, REBUILD_FAILED, INTERNAL, UNAUTHORIZED, CONFLICT, INVALID_TX]
+              enum: [BAD_REQUEST, NOT_FOUND, RPC_DOWN, RATE_LIMITED, REBUILD_FAILED, INTERNAL, UNAUTHORIZED, CONFLICT, INVALID_TX, NO_CONTRACT_CALL]
             message:
               type: string
             details:
@@ -379,6 +379,11 @@ components:
             type: string
         moves:
           type: array
+          items:
+            $ref: '#/components/schemas/TokenMove'
+        unexpected:
+          type: array
+          description: The moves that pay an address the call doesn't name. It isn't the signer, isn't in the call's arguments and isn't a contract the call runs. Any of these makes the decision at least WARN.
           items:
             $ref: '#/components/schemas/TokenMove'
         checkedAt:

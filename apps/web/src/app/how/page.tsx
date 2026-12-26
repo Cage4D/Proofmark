@@ -17,8 +17,8 @@ const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
   },
   {
     state: "ATTESTED",
-    proves: "GitHub signed a record that this exact code was built from a specific repo and commit. We check the signature, the code and the repo.",
-    limits: "That we could rebuild it ourselves, or that the code is safe.",
+    proves: "GitHub signed a record that a workflow in a specific repo, at a specific commit, produced this exact code. We check the signature, the code and the repo.",
+    limits: "What the workflow did to produce it, that we could rebuild it ourselves, or that the code is safe.",
   },
   {
     state: "BUILT_IN",
@@ -50,14 +50,19 @@ const ALTERNATIVES: { name: string; does: string; gap: string }[] = [
     gap: "You have to go and look, one contract at a time, before you sign.",
   },
   {
-    name: "Rebuild tools",
-    does: "Rebuild one contract from its source and compare. We do the same for our strongest verdict.",
-    gap: "They are for developers with a contract in hand, not for a person with a transaction open.",
+    name: "Sorofy",
+    does: "Rebuilds contracts, records verdicts from several staked verifiers on-chain, and has a gate that blocks a deposit into unverified code before you sign.",
+    gap: "The gate checks the one contract you are depositing into, not the others the call reaches.",
   },
   {
-    name: "Threat scanners",
-    does: "Look for transactions and addresses that behave like known scams.",
-    gap: "Whether a contract nobody has reported yet runs its published source.",
+    name: "Soroban Verifier (57Blocks)",
+    does: "Rebuilds one contract from its source, publishes the result and offers a TypeScript SDK. We rebuild too, for our strongest verdict.",
+    gap: "You ask it about a contract, not about a transaction you are about to sign.",
+  },
+  {
+    name: "Threat scanners, such as Blockaid",
+    does: "Look for transactions and addresses that behave like scams, inside wallets such as Freighter and Lobstr.",
+    gap: "Whether each contract runs its published source.",
   },
 ];
 
@@ -66,6 +71,7 @@ const NOTES: [string, string][] = [
   ["GitHub record (SEP-55).", "The standard asks a verifier to read the record and check that the hash and repository match. We also check GitHub's signature on it, and that it was signed for that repository."],
   ["Naming a repo proves nothing.", "Anyone can write someone else's repo into a contract. A rebuild only counts for a repo when the source archive is one of that repo's own releases, or when GitHub signed a record for it."],
   ["When code changes.", "A contract's code can be replaced without its ID changing. A verdict belongs to the code, so new code starts unverified, and we say that it changed."],
+  ["Following the money.", "Published code can still take a cut. So the Guard warns you when a Stellar asset goes to an address that isn't yours, isn't in the call and isn't a contract the call runs, even if all the code is verified. It can't see a theft that happens in a later transaction."],
   ["Verified is not audited.", "A match tells you which source you are trusting. It doesn't tell you the source is good."],
   ["Registry names.", "Names that start with unverified/ haven't been reviewed by the Stellar Registry. That is about the name, not the code, so a contract can have an unreviewed name and a verified build."],
 ];

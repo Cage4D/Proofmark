@@ -185,7 +185,7 @@ async function checkRecord(
   const workflow = statement.predicate?.runDetails?.builder?.id ?? definition?.externalParameters?.workflow?.path ?? null;
   return {
     status: "PASSED",
-    summary: `GitHub signed a record that this exact code was built from ${sourceRepo}${
+    summary: `GitHub signed a record that a workflow in ${sourceRepo} produced this exact code${
       gitCommit ? ` at ${gitCommit.slice(0, SHORT_COMMIT_LENGTH)}` : ""
     }.`,
     details: {

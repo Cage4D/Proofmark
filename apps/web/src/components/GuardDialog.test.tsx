@@ -72,3 +72,27 @@ describe("GuardModal", () => {
     expect(screen.getByText(/code has changed since we last checked it/)).toBeTruthy();
   });
 });
+
+describe("money that goes somewhere the call doesn't name", () => {
+  const verified: GuardRow = { ...copycat, name: "Vault", level: "MATCHED" };
+  const skim = { asset: "USDC", issuer: "G1", amount: "0.1", from: "CCXAGYDV", to: "GDJHDCVK5GLQUZ4Y" };
+
+  it("stops a verified contract too, and names what the person is accepting", () => {
+    show(ready({ contracts: [verified], moves: [skim], unexpected: [skim] }));
+    expect(document.activeElement).toBe(button("Don't sign"));
+    expect(button("Sign anyway")?.disabled).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "I understand 0.1 USDC goes to an address this call doesn't name." })).toBeTruthy();
+    expect(screen.getByText("This call doesn't name that address.")).toBeTruthy();
+  });
+
+  it("says when an unverified contract sends nothing to an unnamed address", () => {
+    show(ready({ moves: [skim], unexpected: [] }));
+    expect(screen.getByText(/don't go to any unnamed address/)).toBeTruthy();
+  });
+
+  it("says that verified doesn't mean safe before someone signs", () => {
+    show(ready({ decision: "OK", contracts: [verified] }));
+    expect(button("Continue to sign")).not.toBeNull();
+    expect(screen.getByText(/doesn't mean the code is safe/)).toBeTruthy();
+  });
+});

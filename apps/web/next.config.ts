@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
   // Pin the workspace root to the repo: a stray ~/package-lock.json makes
   // Next infer $HOME as root and trace chunks outside .next.
   outputFileTracingRoot: path.join(__dirname, "../.."),
+  // We served 0.1.0 from here before it was on npm. Installs that still point at it keep working.
+  redirects: async () => [
+    {
+      source: "/proofmark-guard-0.1.0.tgz",
+      destination: "https://registry.npmjs.org/@proofmark/guard/-/guard-0.1.0.tgz",
+      permanent: true,
+    },
+  ],
 };
 
 export default nextConfig;

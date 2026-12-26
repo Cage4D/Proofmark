@@ -132,6 +132,9 @@ a.pm-li__tx:hover { color: var(--text); }
 .moves b { flex-shrink: 0; font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; }
 .moves .pm-who { min-width: 0; overflow-wrap: anywhere; }
 .moves p { margin-top: var(--space-2); font-size: 13.5px; color: var(--muted); }
+.moves small.moves__unnamed { font-family: inherit; color: var(--warn-soft); }
+.pm-alert p + p { margin-top: var(--space-2); }
+.guard-limit { margin-top: var(--space-4); font-size: 13.5px; color: var(--muted); }
 .alert-bad { background: var(--bad-wash); color: var(--bad); }
 .alert-plain { background: var(--neutral-wash); color: var(--soft); overflow-wrap: anywhere; }
 .dialog-how { display: inline-block; margin-top: var(--space-4); font-size: 13.5px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }

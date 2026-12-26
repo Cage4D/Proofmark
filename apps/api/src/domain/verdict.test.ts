@@ -96,6 +96,18 @@ describe("guardDecision", () => {
     expect(guardDecision([{ level: "NONE" }, { level: "NONE" }]).summary).toBe("2 contracts in this transaction have no build proof.");
   });
 
+  it("warns when money goes to an unnamed address, even if all the code is verified", () => {
+    const skim = { asset: "USDC", issuer: null, amount: "0.1", from: null, to: "G" };
+    expect(guardDecision([{ level: "MATCHED" }], [skim])).toEqual({
+      decision: "WARN",
+      summary: "No unverified code here, but 0.1 USDC goes to an address this call doesn't name.",
+    });
+    expect(guardDecision([{ level: "NONE" }], [skim, skim]).summary).toBe(
+      "1 contract in this transaction has no build proof, and 2 payments go to addresses this call doesn't name.",
+    );
+    expect(guardDecision([{ level: "MISMATCH" }], [skim]).decision).toBe("BLOCK");
+  });
+
   it("never calls a transaction verified when it found no contract", () => {
     expect(guardDecision([]).decision).toBe("WARN");
   });

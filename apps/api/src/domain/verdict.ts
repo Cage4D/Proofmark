@@ -1,4 +1,4 @@
-import type { CheckMethod, CheckStatus, Decision, GuardContract, Level } from "@proofmark/shared";
+import type { CheckMethod, CheckStatus, Decision, GuardContract, Level, TokenMove } from "@proofmark/shared";
 import { isPublishedByRepo } from "./source-binding";
 
 export type CheckLike = {
@@ -33,7 +33,7 @@ export function levelReason(level: Level, ctx: ReasonContext = {}): string {
     case "MATCHED":
       return `We rebuilt this from ${repo}${at} and got identical code.`;
     case "ATTESTED":
-      return `GitHub signed a record that this exact code was built from ${repo}${at}.`;
+      return `GitHub signed a record that a workflow in ${repo}${at} produced this exact code.`;
     case "BUILT_IN":
       return "This is Stellar's built-in token contract. It has no custom code.";
     case "MISMATCH":
@@ -104,7 +104,16 @@ function isHashMismatch(details?: Record<string, unknown> | null): boolean {
   return typeof original === "string" && typeof rebuilt === "string" && original !== rebuilt;
 }
 
-export function guardDecision(contracts: Pick<GuardContract, "level">[]): { decision: Decision; summary: string } {
+function describeUnexpected(moves: TokenMove[]): string {
+  return moves.length === 1
+    ? `${moves[0].amount} ${moves[0].asset} goes to an address this call doesn't name`
+    : `${moves.length} payments go to addresses this call doesn't name`;
+}
+
+export function guardDecision(
+  contracts: Pick<GuardContract, "level">[],
+  unexpected: TokenMove[] = [],
+): { decision: Decision; summary: string } {
   if (contracts.some((c) => c.level === "MISMATCH")) {
     return { decision: "BLOCK", summary: "A contract in this transaction does not match its published source." };
   }
@@ -114,7 +123,11 @@ export function guardDecision(contracts: Pick<GuardContract, "level">[]): { deci
   const unproven = contracts.filter((c) => c.level === "NONE").length;
   if (unproven > 0) {
     const subject = unproven === 1 ? "1 contract in this transaction has" : `${unproven} contracts in this transaction have`;
-    return { decision: "WARN", summary: `${subject} no build proof.` };
+    const alsoPays = unexpected.length > 0 ? `, and ${describeUnexpected(unexpected)}` : "";
+    return { decision: "WARN", summary: `${subject} no build proof${alsoPays}.` };
+  }
+  if (unexpected.length > 0) {
+    return { decision: "WARN", summary: `No unverified code here, but ${describeUnexpected(unexpected)}.` };
   }
   if (contracts.every((c) => c.level === "BUILT_IN")) {
     return { decision: "OK", summary: "This transaction only touches contracts built into Stellar. They have no custom code." };

@@ -47,11 +47,11 @@ export default function DocsPage() {
           <CodeBlock title="Example" copy code={GUARD_EXAMPLE} />
           <p>
             To draw your own screen, call <code>inspectTransaction</code> instead. It returns the decision, one sentence, every
-            contract with its verdict, and what the transaction moves. If a check can&apos;t finish it throws, so a failure never looks like an OK.
+            contract with its verdict, what the transaction moves, and any payment to an address the call doesn&apos;t name. If a check can&apos;t finish it throws, so a failure never looks like an OK.
           </p>
           <dl className="docs-list">
-            <div><dt>OK</dt><dd>Every contract is verified. Let the person sign.</dd></div>
-            <div><dt>WARN</dt><dd>At least one contract has no build proof. Make not signing the default.</dd></div>
+            <div><dt>OK</dt><dd>Every contract is verified and every payment goes where the call says. Let the person sign.</dd></div>
+            <div><dt>WARN</dt><dd>A contract has no build proof, or money goes to an address the call doesn&apos;t name. Make not signing the default.</dd></div>
             <div><dt>BLOCK</dt><dd>A contract doesn&apos;t match its published source. Don&apos;t offer a way to sign.</dd></div>
           </dl>
         </section>

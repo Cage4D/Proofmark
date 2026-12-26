@@ -1,6 +1,6 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { readTokenMoves } from "./token-moves";
+import { namedAddresses, readTokenMoves, unexpectedMoves } from "./token-moves";
 
 const { xdr, nativeToScVal } = StellarSdk;
 const PASSPHRASE = StellarSdk.Networks.TESTNET;
@@ -56,5 +56,25 @@ describe("readTokenMoves", () => {
 
   it("ignores a custom token that names a real asset, and calls that were rolled back", () => {
     expect(readTokenMoves([transfer(VAULT, usdcName, 1n), transfer(USDC_ID, usdcName, 1n, false)], PASSPHRASE)).toEqual([]);
+  });
+});
+
+describe("unexpectedMoves", () => {
+  const FEE = StellarSdk.Keypair.random().publicKey();
+  const pays = (to: string | null, from = PERSON) => ({ asset: "USDC", issuer: ISSUER, amount: "0.1", from, to });
+
+  it("catches a skim, whether it comes from the person or from the contract they paid", () => {
+    const skims = [pays(FEE), pays(FEE, VAULT)];
+    expect(unexpectedMoves([pays(VAULT), ...skims], [PERSON, VAULT])).toEqual(skims);
+  });
+
+  it("accepts the signer, the contracts that run, destroyed tokens and a named account in its muxed form", () => {
+    const muxed = new StellarSdk.MuxedAccount(new StellarSdk.Account(FEE, "0"), "42").accountId();
+    expect(unexpectedMoves([pays(PERSON), pays(VAULT), pays(null), pays(FEE)], [PERSON, VAULT, muxed])).toEqual([]);
+  });
+
+  it("finds addresses nested in the call's arguments", () => {
+    const request = xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: symbol("to"), val: address(FEE) })]);
+    expect(namedAddresses([amount(1n), xdr.ScVal.scvVec([request]), address(PERSON)])).toEqual([FEE, PERSON]);
   });
 });

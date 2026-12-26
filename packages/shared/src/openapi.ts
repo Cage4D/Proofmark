@@ -272,7 +272,7 @@ export interface components {
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "BAD_REQUEST" | "NOT_FOUND" | "RPC_DOWN" | "RATE_LIMITED" | "REBUILD_FAILED" | "INTERNAL" | "UNAUTHORIZED" | "CONFLICT" | "INVALID_TX";
+                code: "BAD_REQUEST" | "NOT_FOUND" | "RPC_DOWN" | "RATE_LIMITED" | "REBUILD_FAILED" | "INTERNAL" | "UNAUTHORIZED" | "CONFLICT" | "INVALID_TX" | "NO_CONTRACT_CALL";
                 message: string;
                 details?: {
                     [key: string]: unknown;
@@ -440,6 +440,8 @@ export interface components {
             contracts: components["schemas"]["GuardContract"][];
             blockedBy: string[];
             moves?: components["schemas"]["TokenMove"][];
+            /** @description The moves that pay an address the call doesn't name. It isn't the signer, isn't in the call's arguments and isn't a contract the call runs. Any of these makes the decision at least WARN. */
+            unexpected?: components["schemas"]["TokenMove"][];
             /** Format: date-time */
             checkedAt: string;
             unsignedTxXdrHash: string;
