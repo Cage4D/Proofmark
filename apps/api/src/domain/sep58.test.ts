@@ -51,6 +51,12 @@ describe("validateSep58", () => {
     expect(validateSep58(meta({ bldopt: ["--meta source_repo=github:x/y"] })).ok).toBe(false);
     expect(validateSep58(meta({ source_sha256: "not-a-hash" })).ok).toBe(false);
   });
+
+  it("only allows building, with options that choose what to build", () => {
+    expect(validateSep58(meta({ bldopt: ["--package=vault", "--features=a,b", "--optimize"] })).ok).toBe(true);
+    expect(validateSep58(meta({ bldopt: ["--out-dir=/tmp"] })).ok).toBe(false);
+    expect(validateSep58(meta({ bldarg: ["contract", "deploy"] })).ok).toBe(false);
+  });
 });
 
 describe("rebuild invocation", () => {

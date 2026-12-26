@@ -33,7 +33,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return res.status(status).json({ error: { code, message } });
     }
 
-    const message = exception instanceof Error ? exception.message : "Internal server error";
-    return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: { code: "INTERNAL", message } });
+    // Database and library errors name tables, queries and paths. Those belong in the log, not the reply.
+    console.error("[proofmark] unexpected error", exception);
+    return res
+      .status(HttpStatus.INTERNAL_SERVER_ERROR)
+      .json({ error: { code: "INTERNAL", message: "Something went wrong on our side. Try again in a minute." } });
   }
 }

@@ -27,9 +27,14 @@ export class LookupService {
 
     if (isWasmHash(value)) {
       const hash = normalizeHash(value);
-      const wasm = await this.prisma.wasm.findUnique({ where: { hash } });
-      if (!wasm) return { kind: "not_found", network };
-      return { kind: "wasm", network, wasmHash: hash };
+      try {
+        // Reads the code from Stellar the first time we see this fingerprint.
+        await this.verification.getWasmDetail(network, hash);
+        return { kind: "wasm", network, wasmHash: hash };
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "NOT_FOUND") return { kind: "not_found", network };
+        throw error;
+      }
     }
 
     if (!REGISTRY_NAME_PATTERN.test(value)) return { kind: "invalid" };

@@ -49,6 +49,7 @@ export class GuardService {
         label: resolved.verdict.label,
         reason: resolved.verdict.reason,
         isBuiltIn: resolved.contract.isBuiltIn,
+        previousCode: resolved.previousCode,
       });
     }
 
@@ -90,7 +91,21 @@ export class GuardService {
   async markSubmitted(id: string, txHash: string) {
     const existing = await this.prisma.guardInspection.findUnique({ where: { id } });
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Inspection not found.");
-    await this.prisma.guardInspection.update({ where: { id }, data: { txHash } });
+    const hash = txHash.toLowerCase();
+    if (existing.txHash) {
+      if (existing.txHash === hash) return { ok: true as const };
+      throw new ApiError(409, "CONFLICT", "This inspection already has a transaction.");
+    }
+    // The activity feed shows this as a real transaction, so make sure it is one.
+    const inspected = Array.isArray(existing.contracts) ? (existing.contracts as Array<{ contractId?: string }>) : [];
+    const landed = await this.stellar.callsOneOf(
+      existing.network,
+      hash,
+      inspected.flatMap((c) => c.contractId ?? []),
+    );
+    if (landed === null) throw new ApiError(404, "NOT_FOUND", "Stellar doesn't know this transaction yet. Try again in a few seconds.");
+    if (!landed) throw new ApiError(400, "INVALID_TX", "This transaction failed or isn't the one we inspected.");
+    await this.prisma.guardInspection.update({ where: { id }, data: { txHash: hash } });
     return { ok: true as const };
   }
 }

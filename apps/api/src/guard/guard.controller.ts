@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, Param, Post } from "@nestjs/common";
 import {
   GuardInspectRequest,
   GuardInspectResponse,
@@ -16,6 +16,7 @@ export class GuardController {
   constructor(private readonly guard: GuardService) {}
 
   @Post("inspect")
+  @HttpCode(200)
   @RateLimit({
     bucket: "guard-inspect",
     limit: 30,
@@ -28,6 +29,8 @@ export class GuardController {
   }
 
   @Post("inspections/:id/submitted")
+  @HttpCode(200)
+  @RateLimit({ bucket: "guard-submitted", limit: 30, windowMs: ONE_MINUTE_MS })
   async submitted(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(GuardSubmittedRequest)) body: GuardSubmittedRequest,

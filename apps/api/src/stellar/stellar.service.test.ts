@@ -228,4 +228,28 @@ describe("StellarService", () => {
     const hit = await svc.registryLookup("orbit-vault");
     expect(hit).toEqual({ contractId: CONTRACT_A });
   });
+
+  it("answers 400, not an outage, when the transaction can't be read", async () => {
+    await expect(new StellarService().simulateFootprint("AAAA")).rejects.toMatchObject({ status: 400, code: "INVALID_TX" });
+  });
+
+  it("turns a simulation failure into a sentence and keeps the raw text in details", async () => {
+    const raw = 'HostError: Error(Contract, #10)\n\nEvent log (newest first): ["balance is not sufficient"]';
+    vi.spyOn(StellarSdk.rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
+      error: raw,
+    } as unknown as Awaited<ReturnType<StellarSdk.rpc.Server["simulateTransaction"]>>);
+    const tx = new StellarSdk.TransactionBuilder(new StellarSdk.Account(SOURCE_ACCOUNT, "0"), {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: TESTNET_PASSPHRASE,
+    })
+      .addOperation(new StellarSdk.Contract(CONTRACT_A).call("deposit"))
+      .setTimeout(30)
+      .build();
+
+    await expect(new StellarService().simulateFootprint(tx.toXDR())).rejects.toMatchObject({
+      status: 422,
+      message: "Stellar refused this transaction in a test run: there isn't enough balance.",
+      details: { cause: raw },
+    });
+  });
 });

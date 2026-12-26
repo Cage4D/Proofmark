@@ -1,4 +1,4 @@
-import { Controller, Headers, Post } from "@nestjs/common";
+import { Controller, Headers, HttpCode, Post } from "@nestjs/common";
 import { ApiError } from "../common/api-error";
 import { safeStringEqual } from "../common/error-utils";
 import { env } from "../config";
@@ -15,6 +15,7 @@ export class AdminController {
   constructor(private readonly verification: VerificationService) {}
 
   @Post("reseed")
+  @HttpCode(200)
   async reseed(@Headers("x-admin-token") token?: string) {
     const expected = env().ADMIN_TOKEN;
     if (!expected || !token || !safeStringEqual(token, expected)) {

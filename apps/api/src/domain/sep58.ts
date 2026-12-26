@@ -8,11 +8,13 @@ import type { ParsedMeta } from "./meta";
 
 /** Only the pinned Stellar CLI image may run on a rebuild worker. */
 export const ALLOWED_BLDIMG = /^docker\.io\/stellar\/stellar-cli(?::[A-Za-z0-9_.-]+)?@sha256:[0-9a-f]{64}$/;
-export const BLDOPT_PATTERN = /^--[A-Za-z][A-Za-z0-9_-]*(=.+)?$/;
 export const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 export const SOURCE_URI_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\S+$/;
 
 export const DEFAULT_BLDARG = ["contract", "build"] as const;
+
+/** Options that choose what to build. Anything else (output paths, other commands) has no place in a proof. */
+const ALLOWED_BLDOPT = /^--(locked|optimize|all-features|no-default-features|(package|features|profile|manifest-path)=.+)$/;
 
 const MAX_ARGS = 32;
 const MAX_ARG_LENGTH = 256;
@@ -40,13 +42,11 @@ export function validateSep58(meta: ParsedMeta): Sep58Validation {
   if (build.bldarg.length > MAX_ARGS || build.bldopt.length > MAX_ARGS) {
     problems.push("Too many build arguments.");
   }
-  for (const arg of build.bldarg) {
-    if (arg.length === 0 || arg.length > MAX_ARG_LENGTH || /[\r\n\0]/.test(arg)) {
-      problems.push(`Invalid bldarg entry: ${JSON.stringify(arg.slice(0, 40))}`);
-    }
+  if (build.bldarg.length > 0 && build.bldarg.join(" ") !== DEFAULT_BLDARG.join(" ")) {
+    problems.push("bldarg must be `contract build`.");
   }
   for (const opt of build.bldopt) {
-    if (opt.length > MAX_ARG_LENGTH || !BLDOPT_PATTERN.test(opt)) {
+    if (opt.length > MAX_ARG_LENGTH || /[\r\n\0]/.test(opt) || !ALLOWED_BLDOPT.test(opt)) {
       problems.push(`Invalid bldopt entry: ${JSON.stringify(opt.slice(0, 40))}`);
     }
   }

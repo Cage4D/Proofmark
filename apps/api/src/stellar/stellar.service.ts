@@ -14,14 +14,15 @@ const REGISTRY_DEFAULTS = {
 const MAINNET_RPC_URL = "https://mainnet.sorobanrpc.com";
 const MAINNET_PASSPHRASE = "Public Global Stellar Network ; September 2015";
 const DUMMY_SIM_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const RPC_TIMEOUT_MS = 8000;
 const SIM_BASE_FEE = "100";
+const NO_CONTRACT_CALL = "Proofmark checks Soroban contract calls. This transaction has none.";
 const REGISTRY_SIM_TIMEOUT_SECONDS = 30;
 const RECORD_TX_TIMEOUT_SECONDS = 60;
 const RECORD_POLL_ATTEMPTS = 30;
 const RECORD_POLL_INTERVAL_MS = 1000;
 const CONTRACT_ID_LENGTH = 56;
 const WASM_HASH_PATTERN = /^[0-9a-f]{64}$/;
-const TRANSIENT_RPC_ERROR_PATTERN = /timeout|ECONN|fetch failed|ENOTFOUND|503|429/i;
 
 const VERDICT_LEVEL_CODE = {
   NONE: 0,
@@ -37,7 +38,11 @@ export type FootprintContract = { contractId: string; wasmHash: string | null; i
 export class StellarService {
   private server(network: string = env().STELLAR_NETWORK) {
     const url = network === "mainnet" && env().STELLAR_NETWORK !== "mainnet" ? MAINNET_RPC_URL : env().STELLAR_RPC_URL;
-    return new StellarSdk.rpc.Server(url, { allowHttp: url.startsWith("http://") });
+    return new StellarSdk.rpc.Server(url, { allowHttp: url.startsWith("http://"), timeout: RPC_TIMEOUT_MS });
+  }
+
+  async latestLedger(): Promise<number> {
+    return (await this.server().getLatestLedger()).sequence;
   }
 
   private passphrase(network: Network): string {
@@ -71,7 +76,7 @@ export class StellarService {
       }
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw this.wrapRpcError(error);
+      throw this.wrapRpcError(error, network);
     }
   }
 
@@ -87,7 +92,7 @@ export class StellarService {
       return Buffer.from(entry.val.contractCode().code());
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw this.wrapRpcError(error);
+      throw this.wrapRpcError(error, network);
     }
   }
 
@@ -97,18 +102,24 @@ export class StellarService {
   ): Promise<FootprintContract[]> {
     this.assertNetwork(network);
     try {
-      const tx = StellarSdk.TransactionBuilder.fromXDR(unsignedTxXdr, this.passphrase(network));
-      if (!("operations" in tx)) {
-        throw new ApiError(400, "INVALID_TX", "Proofmark checks Soroban contract calls. This transaction has none.");
-      }
+      // A fee bump only changes who pays. What it does is in the transaction inside.
+      const parsed = this.parseTransaction(unsignedTxXdr, network);
+      const tx = "innerTransaction" in parsed ? parsed.innerTransaction : parsed;
       const ops = tx.operations;
       if (ops.length !== 1 || ops[0].type !== "invokeHostFunction") {
-        throw new ApiError(400, "INVALID_TX", "Proofmark checks Soroban contract calls. This transaction has none.");
+        throw new ApiError(400, "INVALID_TX", NO_CONTRACT_CALL);
+      }
+      const invoked = extractInvokedContractId(ops[0] as StellarSdk.Operation.InvokeHostFunction);
+      if (!invoked) {
+        throw new ApiError(
+          400,
+          "INVALID_TX",
+          "This transaction uploads or creates a contract instead of calling one, so there is no code to check yet.",
+        );
       }
       const sim = await this.server(network).simulateTransaction(tx);
       if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-        const msg = (sim as { error?: string }).error || "Simulation failed.";
-        throw new ApiError(422, "INVALID_TX", msg);
+        throw new ApiError(422, "INVALID_TX", explainSimulationError(sim.error), { cause: sim.error });
       }
       if (!("transactionData" in sim) || !sim.transactionData) {
         throw new ApiError(422, "INVALID_TX", "Simulation returned no footprint.");
@@ -135,14 +146,11 @@ export class StellarService {
         }
       }
 
-      const invoked = extractInvokedContractId(ops[0] as StellarSdk.Operation.InvokeHostFunction);
-      if (invoked) {
-        contracts.sort((a, b) => (a.contractId === invoked ? -1 : b.contractId === invoked ? 1 : 0));
-      }
+      contracts.sort((a, b) => (a.contractId === invoked ? -1 : b.contractId === invoked ? 1 : 0));
       return contracts;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw this.wrapRpcError(error);
+      throw this.wrapRpcError(error, network);
     }
   }
 
@@ -288,13 +296,53 @@ export class StellarService {
     }
   }
 
-  private wrapRpcError(error: unknown): ApiError {
-    const msg = errorMessage(error);
-    if (TRANSIENT_RPC_ERROR_PATTERN.test(msg)) {
-      return new ApiError(503, "RPC_DOWN", "Stellar testnet isn't answering right now. Try again in a minute.");
+  private parseTransaction(unsignedTxXdr: string, network: Network) {
+    try {
+      return StellarSdk.TransactionBuilder.fromXDR(unsignedTxXdr.trim(), this.passphrase(network));
+    } catch {
+      throw new ApiError(400, "INVALID_TX", "We couldn't read this transaction. It should be the unsigned transaction in base64 (XDR).");
     }
-    return new ApiError(503, "RPC_DOWN", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: msg });
   }
+
+  /**
+   * True when `txHash` landed on this network and calls one of `contractIds`. Null when the network
+   * doesn't know the transaction (yet).
+   */
+  async callsOneOf(network: Network, txHash: string, contractIds: string[]): Promise<boolean | null> {
+    this.assertNetwork(network);
+    try {
+      const res = await this.server(network).getTransaction(txHash);
+      if (res.status === StellarSdk.rpc.Api.GetTransactionStatus.NOT_FOUND) return null;
+      if (res.status !== StellarSdk.rpc.Api.GetTransactionStatus.SUCCESS) return false;
+      const parsed = this.parseTransaction(res.envelopeXdr.toXDR("base64"), network);
+      const tx = "innerTransaction" in parsed ? parsed.innerTransaction : parsed;
+      return tx.operations.some((op) => {
+        const invoked = op.type === "invokeHostFunction" ? extractInvokedContractId(op) : null;
+        return invoked !== null && contractIds.includes(invoked);
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw this.wrapRpcError(error, network);
+    }
+  }
+
+  private wrapRpcError(error: unknown, network: string): ApiError {
+    console.warn(`[proofmark] Stellar ${network} RPC failed: ${errorMessage(error)}`);
+    return new ApiError(503, "RPC_DOWN", `Stellar ${network} isn't answering right now. Try again in a minute.`);
+  }
+}
+
+/** The first line of a HostError is a code, and the rest is a debug log. Say what it means instead. */
+function explainSimulationError(raw: string): string {
+  if (/trustline|#13\b/i.test(raw)) return "Stellar refused this transaction in a test run: the account can't hold this token yet.";
+  if (/#10\b|balance is not sufficient|insufficient/i.test(raw)) {
+    return "Stellar refused this transaction in a test run: there isn't enough balance.";
+  }
+  if (/MissingValue|non-existent contract|not found/i.test(raw)) {
+    return "Stellar refused this transaction in a test run: it uses a contract or a value that doesn't exist on this network.";
+  }
+  const code = /Error\((\w+), #?(\w+)\)/.exec(raw);
+  return `Stellar refused this transaction in a test run${code ? ` (${code[1]} error ${code[2]})` : ""}. Signing it would fail too.`;
 }
 
 function extractInvokedContractId(op: StellarSdk.Operation.InvokeHostFunction): string | null {

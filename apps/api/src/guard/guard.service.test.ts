@@ -120,15 +120,32 @@ describe("GuardService", () => {
     });
   });
 
-  it("marks known inspection submitted and throws NOT_FOUND for unknown inspection", async () => {
-    const update = vi.fn().mockResolvedValue({});
-    const findUnique = vi.fn().mockResolvedValueOnce({ id: "insp_1" }).mockResolvedValueOnce(null);
-    const prisma = { guardInspection: { create: vi.fn(), findUnique, update } } as unknown as PrismaService;
-    const svc = new GuardService(prisma, {} as StellarService, {} as VerificationService);
+  describe("markSubmitted", () => {
+    const HASH = "ab".repeat(32);
+    function setup(row: Record<string, unknown> | null, landed: boolean | null = true) {
+      const update = vi.fn().mockResolvedValue({});
+      const prisma = { guardInspection: { findUnique: vi.fn().mockResolvedValue(row), update } } as unknown as PrismaService;
+      const stellar = { callsOneOf: vi.fn().mockResolvedValue(landed) } as unknown as StellarService;
+      return { update, stellar, svc: new GuardService(prisma, stellar, {} as VerificationService) };
+    }
+    const inspected = { id: "insp_1", network: "testnet", txHash: null, contracts: [{ contractId: CONTRACT_A }] };
 
-    await expect(svc.markSubmitted("insp_1", "tx_hash_1")).resolves.toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith({ where: { id: "insp_1" }, data: { txHash: "tx_hash_1" } });
+    it("stores a transaction that landed and calls an inspected contract", async () => {
+      const { svc, update, stellar } = setup(inspected);
+      await expect(svc.markSubmitted("insp_1", HASH)).resolves.toEqual({ ok: true });
+      expect(stellar.callsOneOf).toHaveBeenCalledWith("testnet", HASH, [CONTRACT_A]);
+      expect(update).toHaveBeenCalledWith({ where: { id: "insp_1" }, data: { txHash: HASH } });
+    });
 
-    await expect(svc.markSubmitted("missing", "tx")).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    it.each([
+      ["a transaction Stellar doesn't know", inspected, null, 404],
+      ["another or a failed transaction", inspected, false, 400],
+      ["a second transaction", { ...inspected, txHash: "cd".repeat(32) }, true, 409],
+      ["an unknown inspection", null, true, 404],
+    ] as const)("rejects %s", async (_name, row, landed, status) => {
+      const { svc, update } = setup(row, landed);
+      await expect(svc.markSubmitted("insp_1", HASH)).rejects.toMatchObject({ status });
+      expect(update).not.toHaveBeenCalled();
+    });
   });
 });

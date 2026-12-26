@@ -10,6 +10,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
 import { type Observable, tap } from "rxjs";
+import { env } from "../config";
 import { ApiError } from "./api-error";
 
 export const RATE_LIMIT_KEY = "proofmark:rate_limit";
@@ -146,7 +147,9 @@ export class RateLimitInterceptor implements NestInterceptor {
 }
 
 function extractClientIp(req: Request): string {
-  return req.ip || "unknown";
+  const header = env().CLIENT_IP_HEADER;
+  const value = header ? req.headers?.[header.toLowerCase()] : undefined;
+  return (typeof value === "string" && value.trim()) || req.ip || "unknown";
 }
 
 function extractBodyAddress(body: unknown): string | null {

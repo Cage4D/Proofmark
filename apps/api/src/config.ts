@@ -6,6 +6,11 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1).default("postgresql://proofmark:proofmark@127.0.0.1:5432/proofmark?schema=public"),
   CORS_ORIGIN: z.string().min(1).default("http://localhost:3000,http://127.0.0.1:3000"),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /**
+   * Header our own proxy sets to the visitor's address, for hosts where counting proxy hops doesn't
+   * work. Render sits behind Cloudflare, which overwrites this header, so a visitor can't fake it.
+   */
+  CLIENT_IP_HEADER: z.string().min(1).optional().default(process.env.RENDER ? "cf-connecting-ip" : ""),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
   STELLAR_NETWORK: z.enum(["testnet", "mainnet"]).default("testnet"),

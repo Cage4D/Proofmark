@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
 import { DemoConfigResponse, DemoFundRequest, DemoFundResponse } from "@proofmark/shared";
 import { RateLimit } from "../common/rate-limit.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
@@ -16,6 +16,7 @@ export class DemoController {
   }
 
   @Post("fund")
+  @HttpCode(200)
   @RateLimit({
     bucket: "demo-fund",
     limit: 3,

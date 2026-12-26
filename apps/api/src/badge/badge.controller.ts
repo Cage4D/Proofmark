@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Param } from "@nestjs/common";
 import type { Level, Network } from "@proofmark/shared";
+import { NetworkPipe } from "../common/network.pipe";
 import { VerificationService } from "../verification/verification.service";
 
 const BADGE_COLORS: Record<Level, string> = {
@@ -29,7 +30,7 @@ export class BadgeController {
   @Get(":network/:id.svg")
   @Header("Content-Type", "image/svg+xml; charset=utf-8")
   @Header("Cache-Control", "max-age=300")
-  async badge(@Param("network") network: Network, @Param("id") id: string) {
+  async badge(@Param("network", NetworkPipe) network: Network, @Param("id") id: string) {
     let label = BADGE_FALLBACK_LABEL;
     let color = BADGE_FALLBACK_COLOR;
     try {

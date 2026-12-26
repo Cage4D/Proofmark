@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post } from "@nestjs/common";
+import { Body, Controller, Headers, HttpCode, Post } from "@nestjs/common";
 import { RebuildCallbackRequest } from "@proofmark/shared";
 import { ApiError } from "../common/api-error";
 import { safeStringEqual } from "../common/error-utils";
@@ -11,6 +11,7 @@ export class InternalController {
   constructor(private readonly verification: VerificationService) {}
 
   @Post("rebuild-callback")
+  @HttpCode(200)
   async rebuildCallback(
     @Body(new ZodValidationPipe(RebuildCallbackRequest)) body: RebuildCallbackRequest,
     @Headers("x-proofmark-signature") signature?: string,
