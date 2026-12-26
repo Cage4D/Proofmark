@@ -11,21 +11,10 @@ import { PrismaService } from "../src/prisma/prisma.service";
 import { StellarService } from "../src/stellar/stellar.service";
 import { GithubAttestationService } from "../src/verification/github-attestation.service";
 import { createVerification } from "../src/verification/create-verification";
+import { applyKnownNames, knownContracts } from "../src/verification/known-contracts";
 import { StellarExpertService } from "../src/verification/stellar-expert.service";
 
 const NETWORK = "testnet" as const;
-
-// Real third-party testnet contracts plus
-// our own demo contracts when their IDs are configured.
-const CONTRACTS: Array<{ id: string; name?: string }> = [
-  { id: "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6", name: "blend-pool-factory" },
-  { id: "CBDVWXT433PRVTUNM56C3JREF3HIZHRBA64NB2C3B2UNCKIS65ZYCLZA", name: "blend-backstop" },
-  { id: "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63", name: "reflector-base" },
-  ...(process.env.DEMO_VAULT_ID ? [{ id: process.env.DEMO_VAULT_ID, name: "orbit-vault" }] : []),
-  ...(process.env.DEMO_COPYCAT_ID ? [{ id: process.env.DEMO_COPYCAT_ID, name: "orbit-vault-copycat" }] : []),
-  ...(process.env.DEMO_TOKEN_ID ? [{ id: process.env.DEMO_TOKEN_ID, name: "demo-usdc" }] : []),
-  ...(process.env.VERDICTS_CONTRACT_ID ? [{ id: process.env.VERDICTS_CONTRACT_ID, name: "proofmark-verdicts" }] : []),
-];
 
 async function main() {
   const prisma = new PrismaService();
@@ -38,25 +27,20 @@ async function main() {
   let ok = 0;
   let failed = 0;
 
-  for (const entry of CONTRACTS) {
+  for (const entry of knownContracts()) {
     try {
       await verification.getContractDetail(NETWORK, entry.id);
-      if (entry.name) {
-        await prisma.contract.update({
-          where: { network_contractId: { network: NETWORK, contractId: entry.id } },
-          data: { displayName: entry.name },
-        });
-      }
       const res = await verification.verifyContract(NETWORK, entry.id);
       const detail = await verification.getContractDetail(NETWORK, entry.id);
-      console.log(`${entry.name ?? entry.id}: ${detail.verdict.level} (${res.status})`);
+      console.log(`${entry.name}: ${detail.verdict.level} (${res.status})`);
       ok += 1;
     } catch (e) {
-      console.warn(`seed skipped ${entry.name ?? entry.id}: ${e instanceof Error ? e.message : String(e)}`);
+      console.warn(`seed skipped ${entry.name}: ${e instanceof Error ? e.message : String(e)}`);
       failed += 1;
     }
   }
 
+  await applyKnownNames(prisma);
   console.log(`Seeded ${ok} contracts through the real pipeline (${failed} skipped).`);
   await prisma.$disconnect();
 }

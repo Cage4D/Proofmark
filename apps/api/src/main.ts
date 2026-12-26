@@ -5,6 +5,8 @@ import { AppModule } from "./app.module";
 import { loadEnv } from "./config";
 import { ApiExceptionFilter } from "./common/api-exception.filter";
 import { configureTrustProxy } from "./common/trust-proxy";
+import { PrismaService } from "./prisma/prisma.service";
+import { applyKnownNames } from "./verification/known-contracts";
 
 async function bootstrap() {
   const env = loadEnv();
@@ -14,6 +16,10 @@ async function bootstrap() {
   configureTrustProxy(app, env.TRUST_PROXY);
   app.useGlobalFilters(new ApiExceptionFilter());
   await app.listen(env.PORT, "0.0.0.0");
+  // Names are a convenience for search, so the API still runs without them.
+  await applyKnownNames(app.get(PrismaService)).catch((error: unknown) => {
+    console.error("[proofmark] couldn't update contract names", error);
+  });
 }
 
 bootstrap().catch((error: unknown) => {
