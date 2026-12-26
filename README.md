@@ -19,27 +19,72 @@ To rebuild the source yourself and compare, with Docker: `pnpm install && pnpm r
 
 ## How it works
 
-Proofmark resolves a contract (Registry name, contract ID, or code fingerprint), collects build proof (SEP-58 source rebuild + SEP-55 GitHub attestation + Stellar Expert validation), turns it into one plain verdict, and checks every contract a transaction touches before you sign it.
+1. You give it an unsigned transaction, or a contract's name, ID or code fingerprint.
+2. It simulates the transaction on Stellar and finds **every** contract the call reaches, not only the one you typed, and which assets move where.
+3. For each contract's code it looks for proof: we rebuild it from its published source (SEP-58), and we check GitHub's signed build record, signature included (SEP-55).
+4. You get one plain verdict per contract and one decision: sign, think twice, or don't.
+
+Verdicts belong to code, not to addresses. If a contract is upgraded, the new code starts unverified and Proofmark says that it changed.
 
 ## Who it's for
 
 - People signing Soroban transactions who want to know what code they are about to trust.
-- Wallet/app teams that want a before-you-sign check (`@proofmark/guard`) and a verification badge/API.
+- Wallet and app teams that want that check in front of their signing call, on testnet or mainnet.
+- Contract authors who want to refuse unverified code on-chain, or show a badge.
+
+## Use it in your app
+
+```sh
+npm install https://proofmark-puce.vercel.app/proofmark-guard-0.1.0.tgz
+```
+
+```ts
+import { guardedSign } from "@proofmark/guard";
+
+const signed = await guardedSign(unsignedXdr, {
+  network: "testnet", // or "mainnet"
+  apiBase: "https://proofmark-api-oahe.onrender.com",
+  sign: (xdr) => wallet.signTransaction(xdr),
+  onWarning: (result) => askThePerson(result.summary, result.contracts),
+});
+```
+
+It checks first and signs second. It has no dependencies, and a check that can't finish throws instead of passing. Details are in [packages/guard](packages/guard/README.md).
+
+From a Soroban contract, [examples/refuse-unverified](examples/refuse-unverified/src/lib.rs) asks Stellar which code a vault runs right now, then asks our verdict contract about it. Its tests run the exact code of both demo vaults from testnet: it pays into the real one and refuses the copycat.
+
+No code at all: paste a transaction at [/check](https://proofmark-puce.vercel.app/check). It has a real Blend example on testnet and one on mainnet.
+
+## Why not use what's already there?
+
+| Already there | What it leaves open |
+|---|---|
+| Wallet screens usually show a contract ID and a function | Whether that ID runs its authors' code, and which other contracts the call reaches |
+| [Stellar Expert](https://stellar.expert) shows validation on a contract's page (we read it as an extra signal) | You have to go and look, one contract at a time |
+| Rebuild tools compare one contract with its source | They need a contract in hand, not a transaction you're about to sign |
+| Threat scanners look for known bad behaviour | Whether a contract nobody has reported yet runs its published source |
+
+Proofmark starts from the transaction.
 
 ## Why it's needed
 
-We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15 of those codes name a source repo, and 1 carries what a rebuild needs. Count again with `node scripts/sample-proof.mjs` (no install, no keys). The sample is testnet only, so it says nothing about mainnet.
+We read 1,000 testnet contracts on 23 Dec 2026. They run 328 different codes. 15 of those codes name a source repo, and 1 carries what a rebuild needs. Count again with `node scripts/sample-proof.mjs` (no install, no keys). 
+
+On mainnet, we took 12 moments across the week before 26 Dec 2026 and found 49 different codes in use. 9 name a source repo, 7 have a GitHub build record for that exact code, and 1 carries what a rebuild needs. Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 
 ## Known issues
 
-As of 24 Dec 2026:
+As of 26 Dec 2026:
 
-- **GitHub token:** the hosted API needs a `GITHUB_TOKEN` with access to `Cage4D/Proofmark` to check SEP-55 attestations and dispatch rebuilds. With an expired token those checks show `ERROR` ("Couldn't finish"); the verdict is kept, because a check that can't finish never changes a verdict.
-- **Hosted API on free tier:** the service sleeps after 15 minutes idle, so the first request after a quiet spell takes a few seconds.
+- **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
+- **Our verdict contract isn't verified itself.** `proofmark-verdicts` was deployed before we had the proof workflow, so its own page says **Not verified**. Its source and tests are in `contracts/verdicts`.
+- **One key does several jobs.** On testnet the same key administers the verdict contract, records verdicts and issues Demo USDC.
+- **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
+- **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
 
 ## What works now
 
-- **Web app** (Next.js): home/search, contract detail, wasm detail, demo (throwaway account + real wallet toggle), Guard panel, docs/how pages.
+- **Web app** (Next.js): home and search, contract and code pages, check any transaction (testnet and mainnet), demo (throwaway account or a real wallet), Guard panel, docs and how pages.
 - **API** (NestJS + Prisma/Postgres): lookup, contract/wasm detail, verify, guard inspect/submitted, activity, demo config/fund, rebuild callback, badge, admin reseed.
 - **SEP-58 rebuild runner** (`scripts/rebuild.ts`): fetches the Wasm from Stellar RPC, validates its `contractmetav0` metadata against SEP-58, requires a single-architecture digest-pinned `docker.io/stellar/stellar-cli` image, downloads and hash-checks `source_uri`, rebuilds from the extracted archive mounted at `/source` in that image, and compares SHA-256 with the on-chain hash. It runs in GitHub Actions (`.github/workflows/rebuild.yml`) or locally with Docker (`pnpm worker:rebuild --check <id>`, `pnpm rebuild:verify -- --wasm-hash <hex>`), and posts a signed result to `/v1/internal/rebuild-callback`.
 - **Proof for `orbit-vault`:** the live site shows **MATCHED** ("Verified: rebuilt and matched") with repo, commit, build image, both hashes, source archive fingerprint and the transaction that recorded it. See [Proof for `orbit-vault`](#proof-for-orbit-vault).
@@ -53,9 +98,9 @@ As of 24 Dec 2026:
 ## Unfinished / mocked
 
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
-- **SEP-55 signature check:** the payload checks (subject digest, repo, commit) run against the live GitHub attestation. The optional Sigstore bundle signature check needs the `sigstore` package, which is not installed here, so the API reports `signatureVerified: "skipped"`. SEP-55 itself only checks the payload.
-- **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids--tx-hashes). The Guard hasn't been tested on mainnet transactions.
-- **`@proofmark/guard` is not on npm.** It is a package in this repo.
+- **SEP-55 signature check:** done with `sigstore`. We check the signature, that it was made by a GitHub workflow in that repo, and that the record names this exact code.
+- **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids--tx-hashes). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
+- **`@proofmark/guard` is not in the npm registry.** It installs from our site with the command above.
 - **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. Our GitHub account cannot edit repo secrets/variables, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
 ## How to run
@@ -105,10 +150,11 @@ Type `run`: plain `pnpm setup` is a different command, built into pnpm. `pnpm ru
 pnpm dev:mock # labelled mock: Prism static examples from openapi/openapi.yaml (:4010)
 pnpm dev:api # NestJS API (:4000)
 pnpm dev:web # Next.js web (:3000)
-pnpm test # workspace tests (API unit tests + contract tests)
+pnpm lint # web app lint
+pnpm test # workspace tests (API, web, Guard + contract tests)
 pnpm typecheck # workspace typecheck
 pnpm build # workspace builds
-pnpm contracts:test # cargo test across all three contracts
+pnpm contracts:test # cargo test across all three contracts and the example
 pnpm contracts:deploy # build + upload wasm, deploy to testnet, allowlist the verifier
 pnpm contracts:extend # keep contracts and verdicts from expiring on testnet (no keys needed)
 pnpm contracts:deploy -- --only=vault # redeploy only orbit-vault from contracts/orbit-vault/target/.../orbit_vault.wasm
@@ -129,7 +175,7 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/v1/health` | Liveness + network |
+| GET | `/v1/health` | Whether the API, its database and Stellar are answering |
 | GET | `/v1/lookup?q=` | Resolve name / contract ID / wasm hash |
 | GET | `/v1/contracts/:network/:id` | Contract detail + verdict |
 | POST | `/v1/contracts/:network/:id/verify` | Re-run the verification pipeline |
@@ -201,6 +247,7 @@ packages/shared Shared Zod schemas/types (dual CJS + types build)
 packages/guard @proofmark/guard — before-you-sign check
 openapi/ OpenAPI contract (source of truth)
 contracts/ Soroban contracts: verdicts, orbit-vault, orbit-vault-copycat
+examples/ a contract that refuses unverified code
 scripts/ deploy, SEP-58 rebuild runner/worker, source-archive, registry-publish helpers
 .github/workflows/ ci, rebuild (SEP-58 verifier), release-orbit-vault (SEP-55 + SEP-58 proof)
 ```

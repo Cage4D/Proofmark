@@ -13,14 +13,16 @@ What to do on the site:
 1. Click the `orbit-vault` example. The page shows **Verified: rebuilt and matched**, with the repo, commit, build image, both hashes and the on-chain transaction.
 2. Open the demo and deposit into the copycat vault. The Guard flags it as **Not verified** and suggests **Don't sign**.
 3. Deposit into the real vault. The Guard passes it, and the deposit lands on Stellar testnet with a transaction link.
+4. Open <https://proofmark-puce.vercel.app/check> and press "Blend on mainnet". It checks a real call to contracts that aren't ours.
 
 ## Check the on-chain claims (no install, no keys)
 
-Needs Node 22.12 or newer. Neither script calls our API.
+Needs Node 22.12 or newer. None of them calls our API.
 
 ```sh
 node scripts/check-chain.mjs   # reads the contracts and verdicts from Stellar testnet; exits 0 when all pass
 node scripts/sample-proof.mjs  # counts how many of 1,000 testnet contracts name their source
+node scripts/sample-mainnet.mjs  # the same question for contracts in use on mainnet
 ```
 
 ## How to run
@@ -68,8 +70,9 @@ Everything else in `apps/api/.env.example` already has a working default. These 
 ### Tests
 
 ```sh
+pnpm lint
 pnpm typecheck
-pnpm -r --if-present test   # API and Guard
+pnpm -r --if-present test   # API, web and Guard
 pnpm contracts:test         # Soroban contracts, needs Rust
 ```
 

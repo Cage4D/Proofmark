@@ -1,6 +1,6 @@
 # Proofmark — handoff
 
-State as of 2026-12-20. For what has changed since, including the on-chain `orbit-vault` record, read "Known issues" in `README.md`. Everything below was run and verified against Stellar **testnet** unless marked "not verified".
+**Kept as a record of 2026-12-20, not as current documentation.** [README.md](README.md) is current and wins wherever the two differ. Since then: GitHub signatures are checked, the API is hosted, rebuild results arrive through its poller, and the Guard works on mainnet. Everything below was run and verified against Stellar **testnet** unless marked "not verified".
 
 ## What Proofmark does
 
@@ -111,7 +111,7 @@ If the API is restarted after editing `config.ts` or `.env`, **kill the process 
 apps/api NestJS API (Prisma/Postgres + @stellar/stellar-sdk)
   src/stellar/stellar.service.ts RPC reads, recordVerdict, registryLookup
   src/verification/verification.service.ts checks, deriveLevel, refreshVerdict, dispatch, callback
-  src/verification/github-attestation.service.ts SEP-55 payload checks (+ optional sigstore)
+  src/verification/github-attestation.service.ts SEP-55 payload and signature checks
   src/domain/meta.ts contractmetav0 parser; src/domain/sep58.ts SEP-58 validation/replay; src/domain/verdict.ts levels
   src/guard/guard.service.ts inspect tx XDR → per-contract verdicts
   src/demo/demo.service.ts demo config + USDC funding
@@ -132,5 +132,5 @@ scripts/make-source-archive.sh git archive → source.tar.gz + sha256
 
 1. Re-run the `/demo` browser walkthrough on the new vault (`CD7M…NJYN`) to see the Guard return `OK` for the real deposit and sign a fresh deposit tx; record it in README. (The earlier deposit tx `6293b1…` was on the previous vault.)
 2. Set `REBUILD_CALLBACK_URL` and `REBUILD_CALLBACK_SECRET` as repo actions vars/secrets where you have admin so `rebuild.yml` posts callbacks directly; point `PUBLIC_API_URL` at a public deployment so on-chain evidence URIs resolve publicly.
-3. Install `sigstore` if you want the SEP-55 bundle signature verified rather than `signatureVerified: "skipped"`.
+3. Done: `sigstore` checks the SEP-55 bundle signature.
 4. Optional: replace the shared throwaway key with separate admin and verifier keys (`add_verifier` the new verifier).

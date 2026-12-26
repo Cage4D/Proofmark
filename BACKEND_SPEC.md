@@ -21,7 +21,7 @@ The strongest objection (other verifiers exist) is answered inside the product: 
 
 - API: TypeScript, NestJS, PostgreSQL with Prisma, Zod (shared with the frontend). Node 22.12+.
 - Stellar: `@stellar/stellar-sdk` 17.4.0 (RPC + XDR), Soroban Rust SDK 30.0.0, Stellar CLI 30.0.1, testnet RPC.
-- Verification: our own strict SEP-58 rebuild runner (`scripts/rebuild.ts`) running the pinned `docker.io/stellar/stellar-cli` image, in GitHub Actions (`rebuild.yml`) or locally with Docker (`pnpm worker:rebuild`); `sigstore` (npm) to verify GitHub attestation signatures when available.
+- Verification: our own strict SEP-58 rebuild runner (`scripts/rebuild.ts`) running the pinned `docker.io/stellar/stellar-cli` image, in GitHub Actions (`rebuild.yml`) or locally with Docker (`pnpm worker:rebuild`); `sigstore` (npm) to verify GitHub attestation signatures.
 - **Override and why:** the hackathon requires something running on Stellar, so the repo adds Soroban contracts in Rust (`contracts/`). Rebuilds need Docker, so they run in GitHub Actions instead of on the API host.
 
 ### Repo layout

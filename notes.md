@@ -1,6 +1,6 @@
 # Proofmark notes / task checklist
 
-Checked against: `CLAUDE.md`, `BACKEND_SPEC.md`, `FRONTEND_SPEC.md`, `HACKATHON.md`, `AGENTS.md`, `openapi/openapi.yaml` (2026-12-20, checkboxes updated 2026-12-22).
+Checked against: `CLAUDE.md`, `BACKEND_SPEC.md`, `FRONTEND_SPEC.md`, `HACKATHON.md`, `AGENTS.md`, `openapi/openapi.yaml` (2026-12-20, checkboxes updated 2026-12-26).
 
 Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs real deploy or live testnet proof.
 
@@ -49,8 +49,8 @@ Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs re
 - [x] `POST /v1/guard/inspections/:id/submitted`.
 - [x] `GET /v1/demo/config` + `POST /v1/demo/fund` (real Horizon payment when issuer secret configured).
 - [x] `POST /v1/internal/rebuild-callback` (HMAC/admin gated).
-- [x] Verification core: SEP-46 metadata parse, SEP-55 attestation check (GitHub API + payload checks; sigstore when available), SEP-58 rebuild dispatch/callback handling, verdict derivation.
-- [x] `packages/guard` inspectTransaction/shouldBlock.
+- [x] Verification core: SEP-46 metadata parse, SEP-55 attestation check (GitHub API, payload and signature checks), SEP-58 rebuild dispatch/callback handling, verdict derivation.
+- [x] `packages/guard`: `inspectTransaction`, `shouldBlock` and `guardedSign`, installable from the site.
 - [x] Contracts deployed to Stellar testnet; IDs in the README.
 - [x] SEP-58 rebuild proven on `orbit-vault` (`rebuild.yml` run 50690643191).
 - [ ] `REBUILD_CALLBACK_URL` variable and `REBUILD_CALLBACK_SECRET` secret set on the GitHub repo.
@@ -74,13 +74,13 @@ Legend: `[x]` confirmed in code/docs in this repo now, `[ ]` not done / needs re
 
 ## Quality / tests / ops
 - [x] API unit tests for verdict/meta/hash/guard logic (vitest).
-- [x] API tests run: 89 pass (`pnpm test` also runs cargo tests).
+- [x] API, web and Guard tests run in CI (`pnpm test` also runs cargo tests).
 - [x] Contract Rust tests run: verdicts 6, orbit-vault 2, copycat 1 — all pass.
 - [x] CI green on `fix/submission-readiness` (2026-12-22).
 - [x] `pnpm run setup` path validated locally (install, Postgres, shared build, Prisma push, real seed).
 - [x] Web app deployed (Vercel).
 - [x] API hosted, and a real deposit hash on the current vault added to the README.
-- [ ] `MATCHED` recorded on-chain again for `orbit-vault` (overwritten on 2026-12-23, see README "Known issues").
+- [x] `MATCHED` recorded on-chain again for `orbit-vault` (2026-12-23).
 
 ## Hackathon submission (HACKATHON.md)
 - [x] Public repo README: what it does, who for, how to run, unfinished/mocked.
