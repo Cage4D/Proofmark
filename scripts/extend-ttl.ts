@@ -15,6 +15,15 @@ import { CASES, codeKey, instanceKey, RPC_URL, VERDICTS, VERIFIER, verdictKey } 
 const EXTEND_TO = 1_036_800;
 const VERDICTS_CODE = "51421e0590dc7b0a3f75fa53e8c44b1bde3548391ef3f6d2c341fba7e00c553e";
 const COPYCAT = { id: "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV", hash: "2839a0550c66d6c39ba347835aa4d739cf2f2cb40a41a44d1849438425147b80" };
+/** Every other code fingerprint our verifier has recorded a verdict for. Add new ones here. */
+const RECORDED = [
+  VERDICTS_CODE,
+  COPYCAT.hash,
+  "4991e12fa1721a1399e124b06de51f0379bd79010c4d01d86d0f21f67ae3add9", // first orbit-vault
+  "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9", // Blend pool factory
+  "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2", // Blend backstop
+  "25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439", // Reflector feed
+];
 const DEMO_USDC = "CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX";
 
 const verdictsEntry = (parts: xdr.ScVal[]) =>
@@ -33,6 +42,7 @@ export const KEYS: xdr.LedgerKey[] = [
   verdictsEntry([xdr.ScVal.scvSymbol("Admin")]),
   verdictsEntry([xdr.ScVal.scvSymbol("Verifier"), new Address(VERIFIER).toScVal()]),
   ...CASES.flatMap(({ id, hash }: { id: string; hash: string }) => [parse(instanceKey(id)), parse(codeKey(hash)), parse(verdictKey(hash))]),
+  ...RECORDED.map((hash) => parse(verdictKey(hash))),
   parse(instanceKey(COPYCAT.id)),
   parse(codeKey(COPYCAT.hash)),
   parse(instanceKey(DEMO_USDC)),
