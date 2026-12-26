@@ -2,6 +2,17 @@
   "name": "@proofmark/guard",
   "version": "0.1.0",
   "description": "Check every contract a Stellar transaction touches before you sign it.",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "wallet",
+    "smart-contract",
+    "transaction",
+    "security",
+    "verification"
+  ],
+  "homepage": "https://proofmark-puce.vercel.app/docs",
+  "bugs": "https://github.com/Cage4D/Proofmark/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,7 +43,8 @@
     "build": "tsc -p tsconfig.build.json",
     "prepack": "pnpm build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "node -e \"if(!/^pnpm/.test(process.env.npm_config_user_agent||'')){console.error('Publish the packed file instead: run pnpm guard:pack in the repo root');process.exit(1)}\""
   },
   "devDependencies": {
     "@proofmark/shared": "workspace:*",

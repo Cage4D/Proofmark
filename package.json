@@ -19,6 +19,7 @@
     "contracts:test": "cargo test --manifest-path contracts/verdicts/Cargo.toml && cargo test --manifest-path contracts/orbit-vault/Cargo.toml && cargo test --manifest-path contracts/orbit-vault-copycat/Cargo.toml && cargo test --manifest-path examples/refuse-unverified/Cargo.toml",
     "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts",
     "contracts:extend": "pnpm --filter @proofmark/api exec tsx ../../scripts/extend-ttl.ts",
+    "guard:pack": "node scripts/pack-guard.mjs",
     "check:chain": "node scripts/check-chain.mjs",
     "worker:rebuild": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild-worker.ts",
     "rebuild:verify": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts"
