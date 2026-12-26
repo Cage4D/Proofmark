@@ -43,8 +43,8 @@
   .demo-head p { font-size: 17px; }
   .account { align-items: flex-start; flex-direction: column; }
   .account-steps { flex-direction: column; }
-  .account-failed { flex: none; }
-  .account-failed p { flex: none; }
+  .account-failed { flex: none; width: 100%; }
+  .account-failed p { flex: 1 1 100%; }
   .account-actions { margin-left: 0; }
 }
 @media (max-width: 640px) {

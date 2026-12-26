@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "./CopyButton";
 
-const TOKEN = /(\/\/.*)|('[^'\n]*'|"[^"\n]*")|\b(import|from|const|await|if|else|return)\b/g;
+const TOKEN = /((?<!:)\/\/.*)|('[^'\n]*'|"[^"\n]*")|\b(import|from|const|await|if|else|return)\b/g;
 
 /** Three colours: comments dim, strings accent, keywords white. */
 function highlight(code: string): ReactNode[] {

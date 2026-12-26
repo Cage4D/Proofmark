@@ -53,7 +53,7 @@ export function DeepDive() {
             <p className="dive-sample">Real values from our demo vault on testnet, here and in the next two panels.</p>
           </Panel>
 
-          <Panel id="github" title="Built by GitHub." text="GitHub signs a record saying this exact code came from this repo and commit. We check that the record names this exact code. We don't check the signature itself yet.">
+          <Panel id="github" title="Built by GitHub." text="GitHub signs a record saying this exact code came from this repo and commit. We check GitHub's signature, and that the record names this exact code.">
             <div className="pm-board record">
               <div className="record-doc">
                 <p className="record-top"><i aria-hidden="true" />GitHub build record <span className="record-ok">Signed record found</span></p>

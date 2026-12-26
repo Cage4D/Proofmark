@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { Button } from "./Button";
 import { INVALID_QUERY, parseQuery } from "@/lib/query";
+import { handOffTransaction, looksLikeTransaction } from "@/lib/transactions";
 import { SEARCH_INPUT_ID } from "@/lib/useFocusSearch";
 
 /** A chip either searches for `q` or opens a known page. */
@@ -26,6 +27,10 @@ export function SearchBox({ defaultValue = "", examples, busy, error, autoFocus,
 
   function submit(input: string) {
     if (!input.trim()) return;
+    if (looksLikeTransaction(input)) {
+      handOffTransaction(input);
+      return router.push("/check");
+    }
     const q = parseQuery(input);
     setInvalid(!q);
     if (q) router.push(`/search?q=${encodeURIComponent(q)}`);

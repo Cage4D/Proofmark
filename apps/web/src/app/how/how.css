@@ -9,6 +9,8 @@
 .how-notes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-10) var(--space-16); margin-top: 56px; }
 .how-notes p { font-size: 17px; color: var(--ice-muted); }
 .how-notes b { font-weight: 500; color: var(--ice-ink); }
+.how-sample { max-width: 760px; margin-top: var(--space-10); font-size: 17px; color: var(--ice-muted); }
+.how-sample a { color: var(--ice-ink); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   .how { padding-block: 56px 96px; }
   .how-section { margin-top: 96px; }

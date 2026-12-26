@@ -1,6 +1,7 @@
 import "./how.css";
 import type { Metadata } from "next";
 import { DeepDive } from "@/components/DeepDive";
+import { GITHUB_REPO } from "@/lib/links";
 import { VERDICTS, type VerdictState } from "@/lib/verdict";
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
   },
   {
     state: "ATTESTED",
-    proves: "GitHub published a build record tying this exact code to a specific repo and commit. We check the record payload; its signature is checked only when sigstore is installed, and it is not installed here yet.",
+    proves: "GitHub signed a record that this exact code was built from a specific repo and commit. We check the signature, the code and the repo.",
     limits: "That we could rebuild it ourselves, or that the code is safe.",
   },
   {
@@ -36,9 +37,35 @@ const LEVELS: { state: VerdictState; proves: string; limits: string }[] = [
   },
 ];
 
+/** What was already there, checked on 26 Dec 2026, and what it leaves open. */
+const ALTERNATIVES: { name: string; does: string; gap: string }[] = [
+  {
+    name: "Wallet screens",
+    does: "Usually show the contract's ID and the function you are calling.",
+    gap: "Whether the code behind that ID is the code its authors published, or which other contracts the call reaches.",
+  },
+  {
+    name: "Stellar Expert",
+    does: "Shows on a contract's page when its source has been validated. We read that too, as an extra signal.",
+    gap: "You have to go and look, one contract at a time, before you sign.",
+  },
+  {
+    name: "Rebuild tools",
+    does: "Rebuild one contract from its source and compare. We do the same for our strongest verdict.",
+    gap: "They are for developers with a contract in hand, not for a person with a transaction open.",
+  },
+  {
+    name: "Threat scanners",
+    does: "Look for transactions and addresses that behave like known scams.",
+    gap: "Whether a contract nobody has reported yet runs its published source.",
+  },
+];
+
 const NOTES: [string, string][] = [
   ["Rebuild (SEP-58).", "The contract names its build image, its source archive and that archive's fingerprint. We run the same build in the pinned Stellar CLI image with our own rebuild runner (scripts/rebuild.ts) and compare the result with the code on-chain."],
-  ["GitHub record (SEP-55).", "The standard asks a verifier to read the record and check that the hash and repository match. Our checker also verifies GitHub's signature when sigstore is available, though sigstore is not installed here yet."],
+  ["GitHub record (SEP-55).", "The standard asks a verifier to read the record and check that the hash and repository match. We also check GitHub's signature on it, and that it was signed for that repository."],
+  ["Naming a repo proves nothing.", "Anyone can write someone else's repo into a contract. A rebuild only counts for a repo when the source archive is one of that repo's own releases, or when GitHub signed a record for it."],
+  ["When code changes.", "A contract's code can be replaced without its ID changing. A verdict belongs to the code, so new code starts unverified, and we say that it changed."],
   ["Verified is not audited.", "A match tells you which source you are trusting. It doesn't tell you the source is good."],
   ["Registry names.", "Names that start with unverified/ haven't been reviewed by the Stellar Registry. That is about the name, not the code, so a contract can have an unreviewed name and a verified build."],
 ];
@@ -64,6 +91,25 @@ export default function HowPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="how-section" id="why">
+          <h2 className="pm-heading">Why not use what&apos;s already there? <em>Proofmark starts from the transaction you are about to sign, not from a contract you already know to look up.</em></h2>
+          <div className="levels">
+            <div className="level level--head" aria-hidden="true"><span>Already there</span><span>What it does</span><span>What it leaves open</span></div>
+            {ALTERNATIVES.map(({ name, does, gap }) => (
+              <div key={name} className="level">
+                <h3>{name}</h3>
+                <p><span className="level-label">What it does</span>{does}</p>
+                <p><span className="level-label">What it leaves open</span>{gap}</p>
+              </div>
+            ))}
+          </div>
+          <p className="how-sample">
+            It matters on mainnet today. We found 49 different contract codes in use there, and 7 had a GitHub build
+            record for that exact code. We looked at 12 moments across the week before 26 Dec 2026, and you can{" "}
+            <a href={`${GITHUB_REPO}/blob/main/scripts/sample-mainnet.mjs`} target="_blank" rel="noreferrer">run the count again</a>.
+          </p>
         </section>
 
         <section className="how-section">

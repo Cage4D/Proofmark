@@ -6,7 +6,7 @@ import { inspectTransaction } from "@proofmark/guard";
 import type { DemoConfig, GuardResult } from "@proofmark/shared";
 import type { GuardState } from "@/components/GuardDialog";
 import { notify } from "@/components/Toast";
-import { api, wakeServer } from "@/lib/api";
+import { api, ApiError, wakeServer } from "@/lib/api";
 import { buildDeposit, signLocally, submit } from "@/lib/demo";
 import { API_BASE } from "@/lib/links";
 
@@ -28,7 +28,7 @@ function findVaultTitle(vault: DemoVaultId): string {
   return DEMO_VAULTS.find((v) => v.id === vault)!.title;
 }
 
-function toGuardState(result: GuardResult, config: DemoConfig): GuardState {
+function toGuardState(result: GuardResult, config: DemoConfig, account: string): GuardState {
   const names = new Map([
     [config.contracts.real.contractId, "Orbit Vault"],
     [config.contracts.copycat.contractId, "Orbit Vault (copycat, for the demo)"],
@@ -38,6 +38,8 @@ function toGuardState(result: GuardResult, config: DemoConfig): GuardState {
     status: "ready",
     decision: result.decision,
     summary: result.summary,
+    moves: result.moves,
+    account,
     contracts: result.contracts.map((c) => ({ ...c, name: names.get(c.contractId) ?? "Unnamed contract" })),
   };
 }
@@ -90,7 +92,7 @@ export function useDemoDeposit({
         demoLabel: vault,
       });
       if (mine === attempt.current) {
-        setDeposit({ vault, xdr, inspectionId: result.inspectionId, guard: toGuardState(result, config) });
+        setDeposit({ vault, xdr, inspectionId: result.inspectionId, guard: toGuardState(result, config, address) });
       }
     } catch (error) {
       if (mine === attempt.current) {
@@ -129,7 +131,7 @@ export function useDemoDeposit({
         addLog(`Sent 10 USDC to ${title}, not confirmed yet`, hash);
       }
       // Only the activity feed needs this, so a failure must not look like a failed deposit.
-      if (inspectionId) api.markGuardSubmitted(inspectionId, hash).catch(() => {});
+      if (inspectionId) void reportDeposit(inspectionId, hash);
     } catch (error) {
       setErrors({ [vault]: formatDemoError(error) });
       addLog(`Deposit into ${title} didn't go through`);
@@ -141,4 +143,17 @@ export function useDemoDeposit({
   }
 
   return { deposit, acknowledged, setAcknowledged, signing, errors, inspect, close, sign };
+}
+
+/** The API looks the transaction up on Stellar itself, and its server can be a few seconds behind ours. */
+async function reportDeposit(inspectionId: string, hash: string) {
+  for (const wait of [0, 4000, 10_000]) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    try {
+      await api.markGuardSubmitted(inspectionId, hash);
+      return;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) return;
+    }
+  }
 }

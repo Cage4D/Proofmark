@@ -9,6 +9,7 @@ import { VerdictPill } from "@/components/VerdictPill";
 import { WaitNote } from "@/components/WaitNote";
 import { api, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { currentVerdict, isRunning } from "@/lib/proof";
+import { isVerified } from "@/lib/verdict";
 
 export function WasmPageClient({ network, hash }: { network: string; hash: string }) {
   const query = useQuery({
@@ -51,7 +52,7 @@ export function WasmPageClient({ network, hash }: { network: string; hash: strin
               </>
             ) : <><i className="sk sk--name" /><WaitNote /></>}
           </div>
-          {data ? <ProofFacts wasm={data.wasm} checks={data.checks} checkedAt={data.verdict.checkedAt} /> : <ProofFactsLoading />}
+          {data ? <ProofFacts wasm={data.wasm} checks={data.checks} checkedAt={data.verdict.checkedAt} proven={isVerified(data.verdict.level)} /> : <ProofFactsLoading />}
         </div>
       </section>
       {data && (

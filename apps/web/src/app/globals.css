@@ -53,6 +53,9 @@ canvas, svg { display: block; }
 .site-nav li > * { display: block; padding-block: var(--space-3); transition: color var(--dur-press); }
 .site-nav li > *:hover, .site-nav [aria-current] { color: var(--text); }
 .site-nav .pm-net { padding-inline: 10px; }
+.announce-later { visibility: hidden; }
+/* The footer starts below the screen, so it never jumps when the page above it fills in. */
+#content { min-height: 100svh; }
 .pm-announce a { display: inline-block; padding-block: 5px; margin-block: -5px; white-space: nowrap; }
 
 /* Search */
@@ -119,6 +122,16 @@ a.pm-li__tx:hover { color: var(--text); }
 .guard-row { flex-wrap: wrap; }
 .guard-row .pm-who { min-width: 0; overflow-wrap: anywhere; }
 .guard-row__why { flex-basis: 100%; font-size: 13.5px; color: var(--muted); }
+.guard-row__changed { color: var(--warn-soft); }
+.pm-who small a { display: inline-block; padding-block: 4px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.no-js a { text-decoration: underline; text-underline-offset: 3px; }
+.no-js { margin-block: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid var(--line-2); border-radius: var(--radius-l); color: var(--soft); overflow-wrap: anywhere; }
+.no-js code { font: 400 13px var(--font-mono); }
+.moves { margin-top: var(--space-5); }
+.moves h3 { font-size: 14px; font-weight: 500; }
+.moves b { flex-shrink: 0; font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.moves .pm-who { min-width: 0; overflow-wrap: anywhere; }
+.moves p { margin-top: var(--space-2); font-size: 13.5px; color: var(--muted); }
 .alert-bad { background: var(--bad-wash); color: var(--bad); }
 .alert-plain { background: var(--neutral-wash); color: var(--soft); overflow-wrap: anywhere; }
 .dialog-how { display: inline-block; margin-top: var(--space-4); font-size: 13.5px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
@@ -198,6 +211,12 @@ a.pm-li__tx:hover { color: var(--text); }
   .foot-about { grid-column: 1 / -1; }
   .pm-footer__bar { flex-direction: column; gap: 10px; }
   .pm-footer li > a { padding-block: 5px; }
+}
+@media (max-width: 900px) {
+  /* Fingers need 44px. The extra room is invisible. */
+  .pm-logo, .facts a:not(.pm-btn), .pm-who small a, .record-line a { position: relative; }
+  .pm-logo::after, .facts a:not(.pm-btn)::after, .pm-who small a::after, .record-line a::after { content: ""; position: absolute; inset: -11px -6px; }
+  .pm-chip::after { inset: -8px -3px; }
 }
 @media (max-width: 640px) {
   .guard-modal { width: 100%; height: 100dvh; }

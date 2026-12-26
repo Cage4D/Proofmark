@@ -9,7 +9,7 @@ import { GITHUB_REPO } from "@/lib/links";
 import { useHealth } from "@/lib/queries";
 import { useFocusSearch } from "@/lib/useFocusSearch";
 
-/** "Live" is a claim, so it waits for the API to answer. */
+/** "Live" is a claim, so it stays hidden until the API answers. It keeps its place, so nothing jumps. */
 function HomeBar() {
   const health = useHealth();
   if (health.isError) {
@@ -21,7 +21,7 @@ function HomeBar() {
   }
   return (
     <AnnouncementBar link={{ href: "/demo", label: "Try the demo" }}>
-      {health.data?.ok && <b>Proofmark is live on Stellar testnet. </b>}
+      <b className={health.data?.ok ? undefined : "announce-later"}>Proofmark is live on Stellar testnet. </b>
       Watch the Guard stop a copycat deposit.
     </AnnouncementBar>
   );
@@ -53,13 +53,14 @@ export function Nav() {
           <nav aria-label="Main">
             <ul>
               <li><button type="button" onClick={focusSearch}>Search</button></li>
+              <li><Link href="/check" aria-current={current("/check")}>Check a transaction</Link></li>
               <li><Link href="/how" aria-current={current("/how")}>How we verify</Link></li>
               <li><Link href="/docs" aria-current={current("/docs")}>Docs</Link></li>
               <li><a href={GITHUB_REPO} target="_blank" rel="noreferrer">GitHub</a></li>
             </ul>
           </nav>
           <div className="pm-nav__right">
-            <span className="pm-net">Stellar {/^\/[cw]\/mainnet\//.test(pathname) ? "mainnet" : "testnet"}</span>
+            <span className="pm-net">Stellar {pathname === "/check" ? "testnet and mainnet" : /^\/[cw]\/mainnet\//.test(pathname) ? "mainnet" : "testnet"}</span>
             {/* On the demo itself the white button belongs to the deposit. */}
             {pathname !== "/demo" && <ButtonLink href="/demo" variant="primary" small>Try the demo</ButtonLink>}
           </div>

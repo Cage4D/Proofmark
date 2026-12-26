@@ -7,7 +7,7 @@ import { CopyField } from "./CopyButton";
 import { ExternalLink } from "./ExternalLink";
 import { Pill } from "./VerdictPill";
 import { shortHash, shortId } from "@/lib/format";
-import { VERDICT_CONTRACT_ID, contractUrl, repoUrl, txUrl } from "@/lib/links";
+import { VERDICT_CONTRACT_ID, contractUrl, evidenceUrl, repoUrl, txUrl } from "@/lib/links";
 import { useVerdictRecord } from "@/lib/queries";
 import { PROOFS, findProof, isRunning, proofDetails, type ProofMethod } from "@/lib/proof";
 import { VERDICTS } from "@/lib/verdict";
@@ -40,19 +40,21 @@ function ProofFact({ method, checks }: { method: ProofMethod; checks: Check[] })
   );
 }
 
-export function ProofFacts({ wasm, checks, checkedAt, contractId, builtIn }: {
+export function ProofFacts({ wasm, checks, checkedAt, contractId, builtIn, proven }: {
   wasm: WasmInfo | null;
   checks: Check[];
   checkedAt: string;
   contractId?: string;
   builtIn?: boolean;
+  /** False when the repo is only what the contract says about itself. */
+  proven?: boolean;
 }) {
   const repo = wasm?.sourceRepo ? repoUrl(wasm.sourceRepo) : null;
   const repoName = wasm?.sourceRepo?.replace(/^github:|^https:\/\/github\.com\//, "");
   return (
     <dl className="facts" aria-live="polite">
       {!builtIn && METHODS.map((m) => <ProofFact key={m} method={m} checks={checks} />)}
-      {repoName && <Fact label="Repo">{repo ? <ExternalLink href={repo}>{repoName}</ExternalLink> : repoName}</Fact>}
+      {repoName && <Fact label={proven ? "Repo" : "Repo it names (unproven)"}>{repo ? <ExternalLink href={repo}>{repoName}</ExternalLink> : repoName}</Fact>}
       {wasm?.gitCommit && (
         <Fact label="Commit">
           <span className="mono">{repo ? <ExternalLink href={`${repo}/commit/${wasm.gitCommit}`}>{wasm.gitCommit.slice(0, 7)}</ExternalLink> : wasm.gitCommit.slice(0, 7)}</span>
@@ -83,7 +85,7 @@ export function ProofDetails({ wasm, checks }: { wasm: WasmInfo | null; checks: 
       <summary><IconChevronRight size={18} stroke={1.5} aria-hidden="true" />Show proof details</summary>
       <dl>
         {rows.map(({ label, value }) => (
-          <div key={label}><dt>{label}</dt><dd>{value.startsWith("https://") ? <ExternalLink href={value}>{value}</ExternalLink> : value}</dd></div>
+          <div key={label}><dt>{label}</dt><dd>{value.startsWith("https://") ? <ExternalLink href={evidenceUrl(value)}>{value}</ExternalLink> : value}</dd></div>
         ))}
       </dl>
     </details>

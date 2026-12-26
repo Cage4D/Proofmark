@@ -2,6 +2,10 @@ export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const GITHUB_REPO = "https://github.com/Cage4D/Proofmark";
 export const GUARD_PACKAGE = `${GITHUB_REPO}/tree/main/packages/guard`;
 
+/** Built from packages/guard when the site is built, so it's always the code in the repo. */
+export const GUARD_VERSION = "0.1.0";
+export const guardInstall = (origin: string) => `npm install ${origin}/proofmark-guard-${GUARD_VERSION}.tgz`;
+
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4000";
 export const VERDICT_CONTRACT_ID = process.env.NEXT_PUBLIC_VERDICT_CONTRACT_ID || "CDF3JKVTMLZ6LD7F3CEE3P2V6PUWXXIFNSIEEU5RWT4VW7CJG47GJVIC";
 
@@ -16,6 +20,11 @@ export const contractUrl = (id: string) => `${EXPLORER}/contract/${id}`;
 export function repoUrl(source: string): string | null {
   if (source.startsWith("github:")) return `https://github.com/${source.slice("github:".length)}`;
   return source.startsWith("https://") ? source : null;
+}
+
+/** GitHub signs records with "repo/.github/workflows/x.yml@refs/heads/main", which isn't a page. The file at that ref is. */
+export function evidenceUrl(value: string): string {
+  return value.replace(/^(https:\/\/github\.com\/[^/]+\/[^/]+)\/(\.github\/workflows\/[^@]+)@(?:refs\/(?:heads|tags)\/)?(.+)$/, "$1/blob/$3/$2");
 }
 
 export function badgeMarkdown(network: string, id: string, siteOrigin: string): string {

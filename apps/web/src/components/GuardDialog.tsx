@@ -2,28 +2,45 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
-import type { Decision, GuardContract } from "@proofmark/shared";
+import type { Decision, GuardContract, Network, PreviousCode, TokenMove } from "@proofmark/shared";
 import { Button } from "./Button";
+import { TokenMoves } from "./TokenMoves";
 import { VerdictPill } from "./VerdictPill";
 import { WaitNote } from "./WaitNote";
 import { shortId } from "@/lib/format";
-import { isVerified } from "@/lib/verdict";
+import { isVerified, VERDICTS } from "@/lib/verdict";
 
-export type GuardRow = Pick<GuardContract, "contractId" | "level" | "isBuiltIn"> & { name: string; reason?: string };
+export type GuardRow = Pick<GuardContract, "contractId" | "level" | "isBuiltIn"> & {
+  name: string;
+  reason?: string;
+  previousCode?: PreviousCode | null;
+};
 
 export type GuardState =
   | { status: "checking" }
   | { status: "failed"; message: string }
-  | { status: "ready"; decision: Decision; summary: string; contracts: GuardRow[] };
+  | { status: "ready"; decision: Decision; summary: string; contracts: GuardRow[]; moves?: TokenMove[]; account?: string };
+
+type GuardFinding = Extract<GuardState, { status: "ready" }>;
+
+/** A double-click on the button that opened the dialog lands its second press on the backdrop. */
+const BACKDROP_READY_MS = 600;
 
 const countUnproven = (rows: GuardRow[]) => rows.filter((r) => r.level === "NONE").length;
 
-function ContractRow({ row, short }: { row: GuardRow; short?: boolean }) {
+/** An upgrade swaps a contract's code without changing its ID, so an old verdict says nothing about the new code. */
+export function codeChanged({ level }: PreviousCode) {
+  return `This contract's code has changed since we last checked it. The old code was “${VERDICTS[level].full}”.`;
+}
+
+function ContractRow({ row, short, network }: { row: GuardRow; short?: boolean; network?: Network }) {
+  const id = shortId(row.contractId);
   return (
     <li className="pm-row guard-row">
-      <span className="pm-who">{row.name}<small title={row.contractId}>{shortId(row.contractId)}</small></span>
+      <span className="pm-who">{row.name}<small title={row.contractId}>{network ? <Link href={`/c/${network}/${row.contractId}`}>{id}</Link> : id}</small></span>
       <VerdictPill verdict={row.level} short={short} />
       {row.reason && <span className="guard-row__why">{row.reason}</span>}
+      {row.previousCode && <span className="guard-row__why guard-row__changed">{codeChanged(row.previousCode)}</span>}
     </li>
   );
 }
@@ -43,6 +60,21 @@ function StopAlert({ decision, contracts }: { decision: Decision; contracts: Gua
   );
 }
 
+/** The result itself, without any buttons: in the dialog and on the "Check a transaction" page. `network` links each contract to its page. */
+export function GuardFindings({ result, network }: { result: GuardFinding; network?: Network }) {
+  // What matters first, built-in contracts last.
+  const contracts = [...result.contracts].sort((a, b) => Number(a.isBuiltIn) - Number(b.isBuiltIn));
+  const names = new Map(contracts.map((c) => [c.contractId, c.name]));
+  return (
+    <>
+      <p className="pm-dialog__lede">{result.summary}</p>
+      <StopAlert decision={result.decision} contracts={contracts} />
+      <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} network={network} />)}</ul>
+      {result.moves && <TokenMoves moves={result.moves} account={result.account} names={names} />}
+    </>
+  );
+}
+
 /** The before-you-sign check. Frameless: GuardModal puts it in a modal. */
 export function GuardDialog({ state, acknowledged = false, signing = false, safeRef, titleId, onAcknowledge, onSign, onCancel, onRetry }: {
   state: GuardState;
@@ -57,9 +89,7 @@ export function GuardDialog({ state, acknowledged = false, signing = false, safe
   onRetry?: () => void;
 }) {
   const ready = state.status === "ready" ? state : null;
-  // What matters first, built-in contracts last.
-  const contracts = ready ? [...ready.contracts].sort((a, b) => Number(a.isBuiltIn) - Number(b.isBuiltIn)) : [];
-  const unproven = countUnproven(contracts);
+  const unproven = ready ? countUnproven(ready.contracts) : 0;
   const stop = ready && ready.decision !== "OK";
 
   return (
@@ -78,9 +108,7 @@ export function GuardDialog({ state, acknowledged = false, signing = false, safe
         {state.status === "failed" && <div className="pm-alert alert-plain">We couldn&apos;t check this transaction: {state.message}</div>}
         {ready && (
           <>
-            <p className="pm-dialog__lede">{ready.summary}</p>
-            <StopAlert decision={ready.decision} contracts={contracts} />
-            <ul>{contracts.map((c) => <ContractRow key={c.contractId} row={c} />)}</ul>
+            <GuardFindings result={ready} />
             {ready.decision === "WARN" && (
               <label className="pm-check">
                 <input type="checkbox" checked={acknowledged} onChange={(e) => onAcknowledge?.(e.target.checked)} />
@@ -120,11 +148,13 @@ export function GuardModal({ signing, onCancel, state, ...rest }: Omit<Parameter
   const dialog = useRef<HTMLDialogElement>(null);
   const safe = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const openedAt = useRef(0);
 
   useEffect(() => {
     const el = dialog.current;
     const trigger = document.activeElement as HTMLElement | null;
     el?.showModal();
+    openedAt.current = performance.now();
     // React has already removed the dialog by now, so the browser won't hand focus back itself.
     return () => { el?.close(); trigger?.focus(); };
   }, []);
@@ -147,7 +177,7 @@ export function GuardModal({ signing, onCancel, state, ...rest }: Omit<Parameter
       className="guard-modal"
       aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); cancel(); }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) cancel(); }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget && performance.now() - openedAt.current > BACKDROP_READY_MS) cancel(); }}
       onKeyDown={keepTabInside}
     >
       <GuardDialog {...rest} state={state} signing={signing} onCancel={cancel} safeRef={safe} titleId={titleId} />

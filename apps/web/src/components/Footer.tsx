@@ -31,6 +31,7 @@ export function Footer() {
             <h5>Product</h5>
             <ul>
               <li><Link href="/search">Search</Link></li>
+              <li><Link href="/check">Check a transaction</Link></li>
               <li><Link href="/demo">Try the demo</Link></li>
               <li><Link href="/how">How we verify</Link></li>
               <li><Link href="/docs">Docs</Link></li>

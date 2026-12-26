@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Check, ContractInfo, Level } from "@proofmark/shared";
 import { BadgeSnippet } from "@/components/BadgeSnippet";
 import { Button, ButtonLink } from "@/components/Button";
+import { codeChanged } from "@/components/GuardDialog";
 import { ContractSearch } from "@/components/ContractSearch";
 import { Message } from "@/components/Message";
 import { ContractList, OnChainRecord, ProofDetails, ProofFacts, ProofFactsLoading } from "@/components/Proof";
@@ -114,7 +115,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
     return <main className="wrap message-page"><NotLoaded error={contractQuery.error} network={network} id={contractId} onRetry={() => contractQuery.refetch()} /></main>;
   }
 
-  const { contract, wasm, verdict, checks, sharedWith } = contractQuery.data;
+  const { contract, wasm, verdict, checks, sharedWith, previousCode } = contractQuery.data;
   const state = currentVerdict(verdict.level, checks);
   const running = checks.some(isRunning);
   const checkNote = verdictBefore && running
@@ -141,6 +142,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
               <p className="proof-reason">{state === "CHECKING" ? "Checking this contract…" : verdict.reason}</p>
             </div>
             </div>
+            {previousCode && <p className="proof-note">{codeChanged(previousCode)}</p>}
             {registryNote(contract) && <p className="proof-note">{registryNote(contract)}</p>}
             <div className="proof-actions">
               {(isVerified(state) || contract.isBuiltIn) && <ButtonLink href="/demo" variant="primary">Try the before-you-sign check</ButtonLink>}
@@ -148,7 +150,7 @@ export function ContractPageClient({ network, contractId }: { network: string; c
             </div>
             {checkNote && <p className="proof-note">{checkNote}</p>}
           </div>
-          <ProofFacts wasm={wasm} checks={checks} checkedAt={verdict.checkedAt} contractId={contract.id} builtIn={contract.isBuiltIn} />
+          <ProofFacts wasm={wasm} checks={checks} checkedAt={verdict.checkedAt} contractId={contract.id} proven={isVerified(state)} builtIn={contract.isBuiltIn} />
         </div>
       </section>
 
