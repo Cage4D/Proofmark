@@ -5,7 +5,7 @@ import type { StellarService } from "../stellar/stellar.service";
 import { RebuildDispatcherService } from "./rebuild-dispatcher.service";
 import { createVerification } from "./create-verification";
 
-const CONTRACT = "C" + "A".repeat(55);
+const CONTRACT = "CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN";
 const WASM = "e".repeat(64);
 const OUR_RELEASE = "https://github.com/Cage4D/Proofmark/releases/download/source-archive/source.tar.gz";
 const REBUILT_MISMATCH = "f".repeat(64);
