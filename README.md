@@ -24,7 +24,8 @@ To rebuild the source yourself and compare, with Docker: `pnpm install && pnpm r
 1. You give it an unsigned transaction, or a contract's name, ID or code fingerprint.
 2. It simulates the transaction on Stellar and finds **every** contract the call reaches, not only the one you typed, and which assets move where.
 3. For each contract's code it looks for proof: we rebuild it from its published source (SEP-58), and we check GitHub's signed build record, signature included (SEP-55).
-4. You get one plain verdict per contract and one decision: sign, think twice, or don't.
+4. It warns you when money goes to an address the call never names, even if all the code is verified.
+5. You get one plain verdict per contract and one decision: sign, think twice, or don't.
 
 Verdicts belong to code, not to addresses. If a contract is upgraded, the new code starts unverified and Proofmark says that it changed.
 
@@ -67,11 +68,13 @@ No code at all: paste a transaction at [/check](https://proofmark-puce.vercel.ap
 | [Soroban Verifier](https://sv.blocksmith.co/docs/) by 57Blocks rebuilds a contract from its source and publishes the result, with a TypeScript SDK | You ask about a contract, not about a transaction you're about to sign |
 | [Blockaid](https://blockaid.io/blog/stellar-bolsters-ecosystem-wide-security-with-blockaid) scans transactions for threats in wallets such as Freighter and Lobstr | Whether each contract runs its published source |
 
-Rebuilding contracts and checking before you sign are not new on Stellar. What Proofmark adds is where it starts: from any unsigned contract call, it finds every contract the call reaches and shows the source proof for each one. Sorofy is ahead of us on one point: it has several verifiers with money at stake, and we have one.
+Rebuilding contracts and checking before you sign are not new on Stellar. What Proofmark adds is where it starts: from any unsigned contract call, it finds every contract the call reaches and shows the source proof for each one, together with any payment the call doesn't name. Sorofy is ahead of us on one point: it has several verifiers with money at stake, and we have one.
 
 ## What "verified" doesn't mean
 
-Verified means the code matches its published source. It doesn't mean the code is safe, audited or honest. A thief who publishes the source of a vault that keeps 1% would pass this check, so look at which repo the code came from and at what the transaction moves.
+Verified means the code matches its published source. It doesn't mean the code is safe, audited or honest. A thief can publish the source of a vault that keeps 1%, and its code would be verified.
+
+That's why the Guard also follows the money. If a Stellar asset goes to an address that isn't yours, isn't in the call's arguments and isn't a contract the call runs, it warns you whatever the code's verdict is. It can't see a theft that happens later: a contract that keeps your deposit and pays the thief in another transaction, or a spending allowance used afterwards.
 
 ## Why it's needed
 
@@ -88,14 +91,16 @@ On mainnet, we sample 12 moments across the past week and count the different co
 
 Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 
+**Would the money warning cry wolf?** On 26 Dec 2026 we ran the same rule over 1,444 real mainnet contract calls. 245 of them moved a Stellar asset, across 14 contracts, and 7 of those (3%) paid an address the call doesn't name. All 7 were liquidations, not everyday deposits or swaps. Count again with `pnpm sample:payments`. It never calls our API either.
+
 ## Known issues
 
 As of 26 Dec 2026:
 
 - **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
 - **One key does three jobs.** On testnet the same key records verdicts, issues Demo USDC and receives the copycat's 1%. The verdict contract's admin is a separate key that the API never holds.
-- **The Guard only reads contract calls.** Ordinary payments and account changes are turned away with an error, and `guardedSign` throws on them. Send it only transactions that call a contract.
-- **Most contracts have no proof yet,** so the Guard warns about many honest ones too. "Not verified" means nobody has shown proof, not that the contract is bad.
+- **The Guard only reads contract calls.** Ordinary payments and account changes have no code to check, so it says so instead of giving a verdict. `guardedSign` throws on them unless your app handles them with `onNoContract`.
+- **Most contracts have no proof yet,** so the Guard warns about many honest ones too. "Not verified" means nobody has shown proof, not that the contract is bad. The warning also says whether any money goes to an unnamed address.
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
 - **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
 

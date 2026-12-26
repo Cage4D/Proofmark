@@ -21,6 +21,7 @@
     "demo:setup": "pnpm --filter @proofmark/api exec tsx scripts/local-contracts.ts",
     "contracts:extend": "pnpm --filter @proofmark/api exec tsx ../../scripts/extend-ttl.ts",
     "guard:pack": "node scripts/pack-guard.mjs",
+    "sample:payments": "pnpm --filter @proofmark/api exec tsx ../../scripts/sample-payments.ts",
     "check:chain": "node scripts/check-chain.mjs",
     "worker:rebuild": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild-worker.ts",
     "rebuild:verify": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts"
