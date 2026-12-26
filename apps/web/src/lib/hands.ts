@@ -1,7 +1,7 @@
 import { HANDS, HANDS_SPLIT } from "./hands-data";
 import type { Draw } from "./useCanvas";
 
-/** Draws the hands at any moment of "The gap" (SITE.md §8). `arrive: 1, wave: null` is the approved still frame. */
+/** Draws the hands at any moment of "The gap". `arrive: 1, wave: null` is the approved still frame. */
 export type HandsFrame = {
   /** 0: hands apart and scrambled. 1: resolved, fingertips stopping short of touching. */
   arrive: number;

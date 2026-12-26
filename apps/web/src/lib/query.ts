@@ -3,7 +3,7 @@ export const INVALID_QUERY = "That doesn't look like a Registry name, contract I
 /** A Registry name rather than an address or fingerprint. The API only reads the testnet Registry. */
 export const isRegistryName = (q: string) => !/^(C[A-Z2-7]{55}|[0-9a-f]{64})$/.test(q);
 
-/** Same rules as BACKEND_SPEC §6: contract ID, 64-hex code fingerprint, or Registry name. */
+/** Same rules as the API: contract ID, 64-hex code fingerprint, or Registry name. */
 export function parseQuery(input: string): string | null {
   const q = input.trim();
   if (/^C[A-Z2-7]{55}$/.test(q)) return q;

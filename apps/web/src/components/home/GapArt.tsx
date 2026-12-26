@@ -9,7 +9,7 @@ import { canMove, gsap, isAhead, useGSAP } from "@/lib/motion";
 import { useCanvas } from "@/lib/useCanvas";
 
 /**
- * Moment 1 (SITE.md §8). The hands reach for each other as they scroll in and stop short while they are still fully on
+ * The hands reach for each other as they scroll in and stop short while they are still fully on
  * screen. The check appears in the gap and the wave starts in the same instant, so nobody has scrolled past it.
  * It plays once, then stays on the approved still frame. The check is a real lookup of our copycat vault.
  */

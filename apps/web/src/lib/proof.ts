@@ -7,7 +7,7 @@ type Outcome = { tone: VerdictTone; text: string };
 
 const neutral = (text: string): Outcome => ({ tone: "builtin", text });
 
-/** Labels from FRONTEND_SPEC §7. Amber stays reserved for the verdict itself, so "no info" rows are neutral. */
+/** Amber stays reserved for the verdict itself, so "no info" rows are neutral. */
 export const PROOFS: Record<ProofMethod, { title: string; outcome: Record<Status, Outcome> }> = {
   SEP58_REBUILD: {
     title: "Rebuilt from source",
