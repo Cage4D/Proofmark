@@ -1,6 +1,8 @@
-import { Body, Controller, Headers, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Headers, HttpCode, Post, type RawBodyRequest, Req } from "@nestjs/common";
 import { RebuildCallbackRequest } from "@proofmark/shared";
+import type { Request } from "express";
 import { ApiError } from "../common/api-error";
+import { assertCallbackSignature } from "../common/callback-signature";
 import { safeStringEqual } from "../common/error-utils";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { env } from "../config";
@@ -14,12 +16,15 @@ export class InternalController {
   @HttpCode(200)
   async rebuildCallback(
     @Body(new ZodValidationPipe(RebuildCallbackRequest)) body: RebuildCallbackRequest,
+    @Req() request: RawBodyRequest<Request>,
     @Headers("x-proofmark-signature") signature?: string,
     @Headers("authorization") auth?: string,
   ) {
     const secret = env().REBUILD_CALLBACK_SECRET;
     const admin = env().ADMIN_TOKEN;
-    if (!secret) {
+    if (secret) {
+      assertCallbackSignature(request.rawBody, signature, secret);
+    } else {
       if (!admin) {
         throw new ApiError(401, "UNAUTHORIZED", "Callback is not configured.");
       }
@@ -28,7 +33,7 @@ export class InternalController {
       }
     }
 
-    const data = await this.verification.handleRebuildCallback(body, signature ?? null);
+    const data = await this.verification.handleRebuildCallback(body);
     return { data };
   }
 }

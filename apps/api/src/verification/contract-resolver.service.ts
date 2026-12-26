@@ -18,7 +18,7 @@ export class ContractResolverService {
     private readonly verdictStore: VerdictStoreService,
   ) {}
 
-  async resolveContract(network: Network, id: string): Promise<{ contractId: string }> {
+  async resolveContract(network: Network, id: string): Promise<{ contractId: string; justChecked: boolean }> {
     const trimmed = id.trim();
     if (!isContractId(trimmed)) throw new ApiError(400, "BAD_REQUEST", "Invalid contract id.");
     const info = await this.stellar.getContractWasmHash(network, trimmed);
@@ -33,13 +33,17 @@ export class ContractResolverService {
       const hasVerdict = await this.prisma.verdict.findFirst({
         where: { network, contractId: contract.contractId },
       });
-      if (!hasVerdict) await this.verdictStore.storeBuiltInVerdict(network, trimmed);
+      if (!hasVerdict) {
+        await this.verdictStore.storeBuiltInVerdict(network, trimmed);
+        return { contractId: contract.contractId, justChecked: true };
+      }
     }
     // First time we see this contract, or its code was upgraded: check the code it runs now.
     if (info.wasmHash && !(await this.verdictStore.findVerdict(network, contract.contractId, info.wasmHash))) {
       await this.checkRunner.runChecks(network, contract.contractId, info.wasmHash, { forceRebuild: false });
+      return { contractId: contract.contractId, justChecked: true };
     }
-    return { contractId: contract.contractId };
+    return { contractId: contract.contractId, justChecked: false };
   }
 
   async ensureWasmRecord(network: Network, wasmHash: string) {

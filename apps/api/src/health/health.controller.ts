@@ -1,5 +1,6 @@
 import { Controller, Get } from "@nestjs/common";
 import { HealthResponse } from "@proofmark/shared";
+import { env } from "../config";
 import { PrismaService } from "../prisma/prisma.service";
 import { StellarService } from "../stellar/stellar.service";
 
@@ -20,7 +21,7 @@ export class HealthController {
     return HealthResponse.parse({
       data: {
         ok: db === "ok",
-        network: "testnet",
+        network: env().STELLAR_NETWORK,
         time: new Date().toISOString(),
         db,
         rpc: latestLedger === null ? "down" : "ok",

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1).default("postgresql://proofmark:proofmark@127.0.0.1:5432/proofmark?schema=public"),
+  DATABASE_URL: z.string().min(1).default("postgresql://proofmark:proofmark@127.0.0.1:5433/proofmark?schema=public"),
   CORS_ORIGIN: z.string().min(1).default("http://localhost:3000,http://127.0.0.1:3000"),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /**
@@ -25,6 +25,8 @@ const EnvSchema = z.object({
   REBUILD_REPO: z.string().optional(),
   REBUILD_CALLBACK_SECRET: z.string().optional(),
   REBUILD_WORKFLOW: z.string().default("rebuild.yml"),
+  /** Lets a local copy run rebuilds in its own Docker. Leave it off on a public server. */
+  LOCAL_REBUILDS: z.stringbool().default(false),
   ADMIN_TOKEN: z.string().optional(),
 
   VERDICTS_CONTRACT_ID: z.string().optional(),

@@ -4,6 +4,7 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { ApiError } from "../common/api-error";
 import { inAccountOrder } from "../common/account-queue";
 import { errorMessage } from "../common/error-utils";
+import { retry } from "../common/retry";
 import { env } from "../config";
 import { isContractId } from "../domain/hash";
 import { readTokenMoves } from "../domain/token-moves";
@@ -48,7 +49,8 @@ export class StellarService {
   private async read<T>(network: Network, run: (server: StellarSdk.rpc.Server) => Promise<T>): Promise<T> {
     const urls = network === "mainnet" && env().STELLAR_NETWORK !== "mainnet" ? MAINNET_RPC_URLS : [env().STELLAR_RPC_URL];
     let failure: unknown;
-    for (const url of urls) {
+    // With only one server to ask, a dropped connection gets a second try.
+    for (const url of urls.length > 1 ? urls : [...urls, ...urls]) {
       try {
         return await run(this.server(url));
       } catch (error) {
@@ -232,14 +234,17 @@ export class StellarService {
   /** Sends one operation and waits for it to land. Throws if the network refuses it. */
   private async signAndSend(signer: StellarSdk.Keypair, operation: StellarSdk.xdr.Operation): Promise<string> {
     const server = this.server();
-    const tx = new StellarSdk.TransactionBuilder(await server.getAccount(signer.publicKey()), {
-      fee: StellarSdk.BASE_FEE,
-      networkPassphrase: env().STELLAR_NETWORK_PASSPHRASE,
-    })
-      .addOperation(operation)
-      .setTimeout(RECORD_TX_TIMEOUT_SECONDS)
-      .build();
-    const prepared = await server.prepareTransaction(tx);
+    // Nothing is sent until this works, so it is safe to repeat when a server is behind or doesn't answer.
+    const prepared = await retry(async () => {
+      const tx = new StellarSdk.TransactionBuilder(await server.getAccount(signer.publicKey()), {
+        fee: StellarSdk.BASE_FEE,
+        networkPassphrase: env().STELLAR_NETWORK_PASSPHRASE,
+      })
+        .addOperation(operation)
+        .setTimeout(RECORD_TX_TIMEOUT_SECONDS)
+        .build();
+      return server.prepareTransaction(tx);
+    });
     prepared.sign(signer);
     const sent = await server.sendTransaction(prepared);
     if (sent.status === "ERROR") throw new Error("Stellar refused the transaction");

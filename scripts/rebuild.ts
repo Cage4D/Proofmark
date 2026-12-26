@@ -32,6 +32,7 @@ const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 const MAINNET_RPC = "https://mainnet.sorobanrpc.com";
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const STEP_TIMEOUT_MS = 60_000;
+const PULL_TIMEOUT_MS = 15 * 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const MAX_LOG_LINES = 200;
 const MAX_LOG_LINE_LENGTH = 500;
@@ -284,6 +285,13 @@ export async function runRebuild(opts: RunRebuildOptions): Promise<RebuildResult
     if (!chmod.ok) {
       log.line(`chmod failed: ${chmod.stderr.slice(0, 200)}`);
       return finish("ERROR", { reason: "source_extract_failed" });
+    }
+
+    // The image is large, so downloading it gets its own, longer limit.
+    const pulled = run("docker", ["pull", "--quiet", image], PULL_TIMEOUT_MS);
+    if (!pulled.ok) {
+      log.line(`could not download the build image: ${(pulled.error ?? pulled.stderr).slice(0, 300)}`);
+      return finish("ERROR", { reason: "image_pull_failed" });
     }
 
     // 6. Resolve the image's rust toolchain so rustup cannot switch mid-build.

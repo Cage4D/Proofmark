@@ -136,7 +136,7 @@ export class RebuildPollerService implements OnModuleInit, OnModuleDestroy {
         runUrl: payload.runUrl ?? run.html_url ?? undefined,
         log: payload.log,
       };
-      await this.verification.handleRebuildCallback(result, null, { trusted: true });
+      await this.verification.handleRebuildCallback(result);
     }
   }
 

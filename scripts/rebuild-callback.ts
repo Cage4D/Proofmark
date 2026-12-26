@@ -16,8 +16,7 @@ export type RebuildCallbackPayload = {
 };
 
 export async function postRebuildCallback(callbackUrl: string, secret: string, payload: RebuildCallbackPayload): Promise<void> {
-  // Only defined string fields are sent, in this key order, and the signature
-  // covers the exact serialized body (the API re-serializes the parsed body).
+  // Only defined string fields are sent. The signature covers the exact bytes of the body.
   const body: Record<string, string> = {};
   for (const key of ["checkId", "status", "originalHash", "rebuiltHash", "image", "sourceSha256", "sourceUri", "runUrl", "log"] as const) {
     const value = payload[key];

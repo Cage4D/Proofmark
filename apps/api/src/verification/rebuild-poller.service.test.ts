@@ -101,13 +101,9 @@ describe("RebuildPollerService", () => {
     expect(verification.handleRebuildCallback).toHaveBeenCalledTimes(2);
     expect(verification.handleRebuildCallback).toHaveBeenCalledWith(
       expect.objectContaining({ checkId: "chk_a", status: "FAILED", originalHash: WASM_A, rebuiltHash: REBUILT_WRONG }),
-      null,
-      { trusted: true },
     );
     expect(verification.handleRebuildCallback).toHaveBeenCalledWith(
       expect.objectContaining({ checkId: "chk_b", status: "PASSED", originalHash: WASM_B, rebuiltHash: WASM_B }),
-      null,
-      { trusted: true },
     );
   });
 
@@ -125,8 +121,6 @@ describe("RebuildPollerService", () => {
     await poller.tick();
     expect(verification.handleRebuildCallback).toHaveBeenCalledWith(
       expect.objectContaining({ checkId: "chk_a", status: "ERROR", log: "docker pull failed" }),
-      null,
-      { trusted: true },
     );
   });
 

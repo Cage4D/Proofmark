@@ -1,11 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { createHmac } from "crypto";
 import type { RebuildCallbackRequest } from "@proofmark/shared";
-import { ApiError } from "../common/api-error";
-import { errorMessage, safeStringEqual } from "../common/error-utils";
+import { errorMessage } from "../common/error-utils";
 import { githubFetch } from "../common/github";
 import { env } from "../config";
 import { PrismaService } from "../prisma/prisma.service";
+import { canRebuildLocally } from "./local-rebuild";
 import { toInputJson } from "./verification.mappers";
 
 const MAX_DISPATCH_ERROR_LEN = 500;
@@ -18,11 +17,15 @@ export class RebuildDispatcherService {
   async dispatch(checkId: string, network: string, wasmHash: string, contractId: string | null): Promise<void> {
     const { REBUILD_REPO: repo, REBUILD_WORKFLOW: workflow, GITHUB_TOKEN: token } = env();
     if (!repo || !token) {
+      // LocalRebuildService picks up what is queued.
+      if (await canRebuildLocally()) return;
       await this.prisma.checkRun.update({
         where: { id: checkId },
         data: {
-          summary: "Rebuild queued. Waiting for a rebuild runner.",
+          status: "ERROR",
+          summary: "This copy of Proofmark can't run rebuilds. Start Docker, restart Proofmark, then press Check again.",
           details: toInputJson({ wasmHash, contractId, reason: "runner_not_configured" }),
+          finishedAt: new Date(),
         },
       });
       return;
@@ -58,15 +61,6 @@ export class RebuildDispatcherService {
           error: errorMessage(error),
         },
       });
-    }
-  }
-
-  verifyCallbackSignature(payload: RebuildCallbackRequest, signature?: string | null): void {
-    const secret = env().REBUILD_CALLBACK_SECRET;
-    if (!secret) return;
-    const expected = createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
-    if (!signature || !safeStringEqual(signature, expected)) {
-      throw new ApiError(401, "UNAUTHORIZED", "Invalid callback signature.");
     }
   }
 

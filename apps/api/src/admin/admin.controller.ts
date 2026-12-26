@@ -18,7 +18,6 @@ export class AdminController {
     }
     for (const { id } of knownContracts()) {
       try {
-        await this.verification.getContractDetail("testnet", id);
         await this.verification.verifyContract("testnet", id);
       } catch {
         // Skip contracts that are temporarily unreachable during reseed.

@@ -11,6 +11,7 @@ import { applyKnownNames } from "./verification/known-contracts";
 async function bootstrap() {
   const env = loadEnv();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true, // the rebuild callback is signed over the exact bytes
     cors: { origin: env.CORS_ORIGIN.split(",").map((o) => o.trim()).filter(Boolean) },
   });
   configureTrustProxy(app, env.TRUST_PROXY);

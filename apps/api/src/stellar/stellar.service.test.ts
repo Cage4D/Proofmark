@@ -219,7 +219,7 @@ describe("StellarService", () => {
     expect(contracts).toEqual([{ contractId: CONTRACT_A, wasmHash: WASM_HASH, isBuiltIn: false }]);
   });
 
-  it("asks the next mainnet server when the first one is busy, and never does that on testnet", async () => {
+  it("asks the next mainnet server when the first one is busy, and asks the same one twice on testnet", async () => {
     const read = vi
       .spyOn(StellarSdk.rpc.Server.prototype, "getLedgerEntries")
       .mockRejectedValueOnce(new Error("429"))
@@ -233,7 +233,10 @@ describe("StellarService", () => {
 
     read.mockReset().mockRejectedValue(new Error("429"));
     await expect(svc.getContractWasmHash("testnet", CONTRACT_A)).rejects.toMatchObject({ status: 503 });
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(2);
+    const asked = read.mock.contexts.map((server) => String((server as StellarSdk.rpc.Server).serverURL));
+    expect(new Set(asked).size).toBe(1);
+    expect(asked[0]).toContain("testnet");
   });
 
   it("resolves a Registry name when fetch_contract_id simulation succeeds", async () => {

@@ -36,7 +36,7 @@ export class StellarExpertService {
       if (!response.ok) {
         return {
           status: "NOT_APPLICABLE",
-          summary: "Stellar Expert has no record for this contract.",
+          summary: response.status === 404 ? "Stellar Expert has no record for this contract." : "Stellar Expert didn't answer.",
           details: { httpStatus: response.status },
           finished: true,
         };

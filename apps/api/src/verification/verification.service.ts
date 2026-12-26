@@ -39,7 +39,9 @@ export class VerificationService {
       where: { network_contractId: { network, contractId: resolved.contractId } },
     });
     if (!contract.wasmHash) {
-      const verdict = await this.verdictStore.storeBuiltInVerdict(network, contract.contractId);
+      const verdict = resolved.justChecked
+        ? await this.verdictStore.currentVerdict(network, contract.contractId, null)
+        : await this.verdictStore.storeBuiltInVerdict(network, contract.contractId);
       return { status: "complete" as const, contract: toContractInfo(contract), verdict };
     }
 
@@ -49,7 +51,8 @@ export class VerificationService {
 
     // Rebuilds that finished in the last day are kept; every other check runs again.
     const running = await this.checkRunner.findActiveCheck(network, contract.wasmHash);
-    if (!running) await this.checkRunner.runChecks(network, contract.contractId, contract.wasmHash, { forceRebuild: true });
+    // Code we met for the first time a moment ago has just been checked.
+    if (!running && !resolved.justChecked) await this.checkRunner.runChecks(network, contract.contractId, contract.wasmHash, { forceRebuild: true });
 
     const active = running ?? (await this.checkRunner.findActiveCheck(network, contract.wasmHash));
     return {
@@ -67,13 +70,8 @@ export class VerificationService {
     return this.resolver.resolveForGuard(network, contractId, known);
   }
 
-  async handleRebuildCallback(
-    payload: RebuildCallbackRequest,
-    signature?: string | null,
-    options?: { trusted?: boolean },
-  ) {
-    if (!options?.trusted) this.rebuildDispatcher.verifyCallbackSignature(payload, signature);
-
+  /** Applies a finished rebuild. The caller has already made sure that it came from our own runner. */
+  async handleRebuildCallback(payload: RebuildCallbackRequest) {
     const check = await this.prisma.checkRun.findUnique({ where: { id: payload.checkId } });
     if (!check) throw new ApiError(404, "NOT_FOUND", "Check not found.");
     if (check.status === "PASSED" || check.status === "FAILED") return { ok: true };

@@ -251,6 +251,14 @@ const verdictRow = (level: string, wasmHash = WASM): Row => ({
   network: "testnet", contractId: CONTRACT, wasmHash, level, reason: "", checkedAt: TWO_DAYS_AGO, onchainTxHash: "b".repeat(64),
 });
 
+describe("a contract nobody has looked up before", () => {
+  it("gets one verdict, not two, when the first request is already a check", async () => {
+    const { service, verdicts } = withHistory({});
+    await service.verifyContract("testnet", CONTRACT);
+    expect(verdicts).toHaveLength(1);
+  });
+});
+
 describe("Check again on an old result", () => {
   it("keeps MATCHED while the new rebuild waits, and writes nothing on-chain", async () => {
     const { service, stellar, github, checks, dispatcher } = withHistory({
@@ -303,30 +311,27 @@ describe("VerificationService.handleRebuildCallback", () => {
   });
 
   it("throws 404 when checkId does not exist", async () => {
-    const { dispatcher, service } = createMocks({ checkRow: null });
-    vi.spyOn(dispatcher, "verifyCallbackSignature").mockImplementation(() => {});
+    const { service } = createMocks({ checkRow: null });
 
     await expect(
-      service.handleRebuildCallback({ checkId: "missing", status: "PASSED" }, null),
+      service.handleRebuildCallback({ checkId: "missing", status: "PASSED" }),
     ).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
   });
 
   it("ignores late callbacks for already finished checks", async () => {
-    const { prisma, dispatcher, service } = createMocks({
+    const { prisma, service } = createMocks({
       checkRow: { id: "chk_done", status: "PASSED", network: "testnet", wasmHash: WASM },
     });
-    vi.spyOn(dispatcher, "verifyCallbackSignature").mockImplementation(() => {});
 
-    const res = await service.handleRebuildCallback({ checkId: "chk_done", status: "FAILED" }, null);
+    const res = await service.handleRebuildCallback({ checkId: "chk_done", status: "FAILED" });
     expect(res).toEqual({ ok: true });
     expect(prisma.checkRun.update).not.toHaveBeenCalled();
   });
 
   it("records MATCHED verdict when rebuild callback passes", async () => {
-    const { prisma, dispatcher, service } = createMocks({
+    const { prisma, service } = createMocks({
       checkRow: { id: "chk_1", status: "QUEUED", network: "testnet", wasmHash: WASM },
     });
-    vi.spyOn(dispatcher, "verifyCallbackSignature").mockImplementation(() => {});
     prisma.checkRun.findFirst.mockImplementation(async ({ where }: { where: { method?: string } }) => {
       if (where.method === "SEP58_REBUILD") {
         return { id: "chk_1", method: "SEP58_REBUILD", status: "PASSED", details: { originalHash: WASM, rebuiltHash: WASM, sourceUri: OUR_RELEASE } };
@@ -336,7 +341,6 @@ describe("VerificationService.handleRebuildCallback", () => {
 
     const res = await service.handleRebuildCallback(
       { checkId: "chk_1", status: "PASSED", originalHash: WASM, rebuiltHash: WASM },
-      null,
     );
     expect(res).toEqual({ ok: true });
     expect(prisma.verdict.create).toHaveBeenCalledWith(
@@ -345,10 +349,9 @@ describe("VerificationService.handleRebuildCallback", () => {
   });
 
   it("records MISMATCH verdict when rebuilt hash differs from on-chain hash", async () => {
-    const { prisma, dispatcher, service } = createMocks({
+    const { prisma, service } = createMocks({
       checkRow: { id: "chk_2", status: "RUNNING", network: "testnet", wasmHash: WASM },
     });
-    vi.spyOn(dispatcher, "verifyCallbackSignature").mockImplementation(() => {});
     prisma.checkRun.findFirst.mockImplementation(async ({ where }: { where: { method?: string } }) => {
       if (where.method === "SEP58_REBUILD") {
         return {
@@ -363,7 +366,6 @@ describe("VerificationService.handleRebuildCallback", () => {
 
     await service.handleRebuildCallback(
       { checkId: "chk_2", status: "FAILED", originalHash: WASM, rebuiltHash: REBUILT_MISMATCH },
-      null,
     );
     expect(prisma.verdict.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ level: "MISMATCH" }) }),
@@ -379,7 +381,7 @@ describe("VerificationService.handleRebuildCallback", () => {
     prisma.checkRun.findUnique.mockResolvedValue(checks[1]);
     prisma.checkRun.update.mockImplementation((async ({ data }: { data: Row }) => Object.assign(checks[1], data)) as never);
 
-    await service.handleRebuildCallback({ checkId: "chk_retry", status: "ERROR", log: "docker pull failed" }, null, { trusted: true });
+    await service.handleRebuildCallback({ checkId: "chk_retry", status: "ERROR", log: "docker pull failed" });
 
     expect(checks[1]).toMatchObject({ status: "ERROR", error: "docker pull failed" });
     expect((await service.getContractDetail("testnet", CONTRACT)).verdict.level).toBe("MATCHED");
