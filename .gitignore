@@ -39,6 +39,11 @@ apps/api/prisma/dev.db
 # rust
 contracts/*/target/
 contracts/*/test_snapshots/
+examples/*/target/
+examples/*/test_snapshots/
 
 # windows download markers
 *:Zone.Identifier
+
+# the Guard package, packed when the site is built
+apps/web/public/*.tgz

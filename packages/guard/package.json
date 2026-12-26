@@ -1,18 +1,43 @@
 {
   "name": "@proofmark/guard",
-  "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Check every contract a Stellar transaction touches before you sign it.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cage4D/Proofmark.git",
+    "directory": "packages/guard"
+  },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm build",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@proofmark/shared": "workspace:*"
-  },
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "@proofmark/shared": "workspace:*",
+    "@types/node": "^24.6.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   }
 }
