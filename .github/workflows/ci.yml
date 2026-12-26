@@ -32,3 +32,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --manifest-path ${{ matrix.path }}/Cargo.toml
+
+  example-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check --manifest-path examples/refuse-unverified/Cargo.toml
+      - run: cargo clippy --all-targets --manifest-path examples/refuse-unverified/Cargo.toml -- -D warnings

@@ -4,7 +4,9 @@
 //! verdict contract about that code. If the vault is upgraded to other code, the next deposit is refused.
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, vec, Address, BytesN, Env, Executable, IntoVal, Symbol};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, vec, Address, BytesN, Env, Executable, IntoVal, Symbol,
+};
 
 /// The verdict contract, from the exact code deployed on testnet.
 pub mod verdicts {
@@ -25,8 +27,12 @@ pub struct SafeDeposits;
 impl SafeDeposits {
     /// `verdicts` is Proofmark's contract and `verifier` is whose verdicts you accept.
     pub fn __constructor(env: Env, verdicts: Address, verifier: Address) {
-        env.storage().instance().set(&Symbol::new(&env, "verdicts"), &verdicts);
-        env.storage().instance().set(&Symbol::new(&env, "verifier"), &verifier);
+        env.storage()
+            .instance()
+            .set(&Symbol::new(&env, "verdicts"), &verdicts);
+        env.storage()
+            .instance()
+            .set(&Symbol::new(&env, "verifier"), &verifier);
     }
 
     pub fn deposit(env: Env, from: Address, vault: Address, amount: i128) -> Result<(), Error> {
@@ -47,7 +53,12 @@ impl SafeDeposits {
 }
 
 fn is_verified(env: &Env, code: &BytesN<32>) -> bool {
-    let read = |name: &str| -> Address { env.storage().instance().get(&Symbol::new(env, name)).unwrap() };
+    let read = |name: &str| -> Address {
+        env.storage()
+            .instance()
+            .get(&Symbol::new(env, name))
+            .unwrap()
+    };
     verdicts::Client::new(env, &read("verdicts"))
         .try_require_level(code, &read("verifier"), &verdicts::Level::Attested)
         .is_ok()

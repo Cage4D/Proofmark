@@ -14,7 +14,7 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test && pnpm contracts:test",
-    "lint": "pnpm --filter @proofmark/web lint",
+    "lint": "eslint . && pnpm --filter @proofmark/web lint",
     "generate:types": "pnpm --filter @proofmark/shared generate:types",
     "contracts:test": "cargo test --manifest-path contracts/verdicts/Cargo.toml && cargo test --manifest-path contracts/orbit-vault/Cargo.toml && cargo test --manifest-path contracts/orbit-vault-copycat/Cargo.toml && cargo test --manifest-path examples/refuse-unverified/Cargo.toml",
     "contracts:deploy": "pnpm --filter @proofmark/api exec tsx ../../scripts/deploy-contracts.ts",
@@ -24,7 +24,22 @@
     "rebuild:verify": "pnpm --filter @proofmark/api exec tsx ../../scripts/rebuild.ts"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@stoplight/prism-cli": "^5.14.2",
-    "openapi-typescript": "^7.10.1"
+    "eslint": "^9.39.5",
+    "globals": "^16.4.0",
+    "openapi-typescript": "^7.10.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "deepmerge-ts@7": "^8.0.3",
+      "effect@3": "^3.22.6",
+      "postcss@8": "^8.5.35",
+      "protobufjs@7": "^7.6.6",
+      "semver@7": "^7.8.6",
+      "toml@3": "^5.0.1"
+    }
   }
 }
