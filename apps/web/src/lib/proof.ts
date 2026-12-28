@@ -1,4 +1,5 @@
 import type { Check } from "@proofmark/shared";
+import { utc } from "./format";
 import type { VerdictState, VerdictTone } from "./verdict";
 
 type Status = Check["status"];
@@ -34,6 +35,21 @@ export const PROOFS: Record<ProofMethod, { title: string; outcome: Record<Status
 };
 
 export const isRunning = (check: Check) => check.status === "QUEUED" || check.status === "RUNNING";
+
+/** True when the newest try didn't get an answer, even if an earlier one did. */
+export const couldNotFinish = (check: Check) => check.status === "ERROR" || check.unfinishedRetry !== undefined;
+
+/** The line under a proof row, when its result alone doesn't tell the whole story. */
+export function proofNote(check: Check): string | undefined {
+  if (check.method === "SEP58_REBUILD" && isRunning(check)) {
+    return "Rebuilding from source. This usually takes 3 to 6 minutes. You can leave this page.";
+  }
+  if (check.unfinishedRetry) {
+    const result = check.finishedAt ? `This result is from ${utc(check.finishedAt)}.` : "This is an earlier result.";
+    return `${result} A newer check on ${utc(check.unfinishedRetry.at)} couldn't finish.`;
+  }
+  return check.status === "ERROR" ? check.summary : undefined;
+}
 
 export const findProof = (checks: Check[], method: ProofMethod) => checks.find((c) => c.method === method);
 

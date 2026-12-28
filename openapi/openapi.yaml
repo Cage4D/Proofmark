@@ -147,6 +147,16 @@ components:
           type: string
           format: date-time
           nullable: true
+        unfinishedRetry:
+          type: object
+          description: Set when this is the last finished result and a newer try couldn't finish.
+          required: [at, summary]
+          properties:
+            at:
+              type: string
+              format: date-time
+            summary:
+              type: string
       example:
         id: chk_01
         method: SEP58_REBUILD

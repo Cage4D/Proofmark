@@ -4,7 +4,7 @@ import type { ContractDetail, Network } from "@proofmark/shared";
 import { ApiError } from "../common/api-error";
 import { PrismaService } from "../prisma/prisma.service";
 import { VerdictStoreService } from "./verdict-store.service";
-import { toCheck, toContractInfo, toWasmInfo } from "./verification.mappers";
+import { toContractInfo, toWasmInfo } from "./verification.mappers";
 
 const MAX_SHARED_CONTRACTS = 20;
 
@@ -25,7 +25,7 @@ export class ContractDetailService {
       ? await this.prisma.wasm.findUnique({ where: { hash: contract.wasmHash } })
       : null;
     const verdict = await this.verdictStore.currentVerdict(network, contractId, contract.wasmHash);
-    const checks = contract.wasmHash ? await this.verdictStore.latestChecks(network, contract.wasmHash) : [];
+    const checks = contract.wasmHash ? await this.verdictStore.shownChecks(network, contract.wasmHash) : [];
     const sharedContracts = contract.wasmHash
       ? await this.prisma.contract.findMany({
           where: { network, wasmHash: contract.wasmHash, NOT: { contractId } },
@@ -37,7 +37,7 @@ export class ContractDetailService {
       contract: toContractInfo(contract),
       wasm: wasm ? toWasmInfo(wasm, verdict) : null,
       verdict,
-      checks: checks.map(toCheck),
+      checks,
       previousCode: await this.verdictStore.previousCode(network, contractId, contract.wasmHash),
       sharedWith: sharedContracts.map(toContractInfo),
     };
@@ -45,7 +45,7 @@ export class ContractDetailService {
 
   async buildWasmDetail(network: Network, wasm: Wasm) {
     const verdict = await this.verdictStore.currentVerdict(network, null, wasm.hash);
-    const checks = await this.verdictStore.latestChecks(network, wasm.hash);
+    const checks = await this.verdictStore.shownChecks(network, wasm.hash);
     const contracts = await this.prisma.contract.findMany({
       where: { network, wasmHash: wasm.hash },
       orderBy: { createdAt: "asc" },
@@ -53,7 +53,7 @@ export class ContractDetailService {
     return {
       wasm: toWasmInfo(wasm, verdict),
       verdict,
-      checks: checks.map(toCheck),
+      checks,
       contracts: contracts.map(toContractInfo),
       evidence: await this.verdictStore.recordedEvidence(network, wasm.hash),
     };

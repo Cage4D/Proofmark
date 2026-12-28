@@ -275,6 +275,37 @@ describe("Check again on an old result", () => {
     expect(stellar.recordVerdict).not.toHaveBeenCalled();
   });
 
+  it("still shows the last finished results, and says so, when the new tries can't finish", async () => {
+    const { service, github, dispatcher, checks } = withHistory({
+      checks: [past("SEP55_ATTESTATION", "PASSED"), past("SEP58_REBUILD", "PASSED", { sourceUri: OUR_RELEASE })],
+      verdicts: [verdictRow("MATCHED")],
+    });
+    github.verify.mockResolvedValue({ status: "ERROR", summary: "Rate limited.", details: {} });
+    vi.mocked(dispatcher.dispatch).mockImplementation(async () => {
+      Object.assign(checks.at(-1)!, { status: "ERROR", summary: "Could not queue the rebuild." });
+    });
+
+    await service.verifyContract("testnet", CONTRACT);
+    const shown = (await service.getContractDetail("testnet", CONTRACT)).checks;
+
+    const finishedAt = TWO_DAYS_AGO.toISOString();
+    expect(shown.find((c) => c.method === "SEP55_ATTESTATION")).toMatchObject({
+      status: "PASSED", finishedAt, unfinishedRetry: { summary: "Rate limited." },
+    });
+    expect(shown.find((c) => c.method === "SEP58_REBUILD")).toMatchObject({
+      status: "PASSED", finishedAt, unfinishedRetry: { summary: "Could not queue the rebuild." },
+    });
+  });
+
+  it("shows the error when no earlier check ever finished", async () => {
+    const { service, github } = withHistory({});
+    github.verify.mockResolvedValue({ status: "ERROR", summary: "Rate limited.", details: {} });
+    const { checks } = await service.getContractDetail("testnet", CONTRACT);
+    const record = checks.find((c) => c.method === "SEP55_ATTESTATION");
+    expect(record).toMatchObject({ status: "ERROR", summary: "Rate limited." });
+    expect(record).not.toHaveProperty("unfinishedRetry");
+  });
+
   it("never clears a mismatch, even when GitHub errors and the rebuild can't finish", async () => {
     const mismatch = past("SEP58_REBUILD", "FAILED", { reason: "hash_mismatch" });
     const { service, github } = withHistory({ checks: [mismatch], verdicts: [verdictRow("MISMATCH")] });

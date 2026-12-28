@@ -325,6 +325,12 @@ export interface components {
             startedAt: string | null;
             /** Format: date-time */
             finishedAt: string | null;
+            /** @description Set when this is the last finished result and a newer try couldn't finish. */
+            unfinishedRetry?: {
+                /** Format: date-time */
+                at: string;
+                summary: string;
+            };
         };
         /**
          * @example {

@@ -31,6 +31,8 @@ export const Check = z.object({
   details: z.record(z.string(), z.unknown()),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
+  /** Set when this is the last finished result and a newer try couldn't finish. */
+  unfinishedRetry: z.object({ at: z.string(), summary: z.string() }).optional(),
 });
 
 export const WasmInfo = z.object({

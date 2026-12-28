@@ -20,3 +20,10 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${new Intl.NumberFormat("en").format(n)} ${n === 1 ? one : many}`;
 }
+
+/** Server and browser may disagree on locale, so times are spelled out in UTC. */
+export function utc(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  return `${date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
+}

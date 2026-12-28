@@ -1,13 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import type { CheckRun } from "@prisma/client";
-import type { CheckMethod, Network, PreviousCode, RecordedEvidence, Verdict } from "@proofmark/shared";
+import type { Check, CheckMethod, Network, PreviousCode, RecordedEvidence, Verdict } from "@proofmark/shared";
 import { env } from "../config";
 import { type EvidenceCheck, evidenceDocument } from "../domain/evidence";
 import { sha256Hex } from "../domain/hash";
 import { deriveVerdict, levelLabel, levelReason, UNSETTLED_STATUSES } from "../domain/verdict";
 import { PrismaService } from "../prisma/prisma.service";
 import { type RecordableLevel, StellarService } from "../stellar/stellar.service";
-import { asRecord, toInputJson, toVerdict } from "./verification.mappers";
+import { asRecord, toCheck, toInputJson, toVerdict } from "./verification.mappers";
 
 export const BUILTIN_WASM_PLACEHOLDER = "builtin-stellar-asset-contract";
 const CHECK_METHODS: readonly CheckMethod[] = [
@@ -38,6 +38,19 @@ export class VerdictStoreService {
       if (row) out.push(row);
     }
     return out;
+  }
+
+  /** What to show for each method: the newest check, or the last finished one if the newest couldn't finish. */
+  async shownChecks(network: Network, wasmHash: string): Promise<Check[]> {
+    const [latest, settled] = await Promise.all([
+      this.latestChecks(network, wasmHash),
+      this.settledChecks(network, wasmHash),
+    ]);
+    return latest.map((check) => {
+      const finished = check.status === "ERROR" && settled.find((s) => s.method === check.method);
+      if (!finished) return toCheck(check);
+      return { ...toCheck(finished), unfinishedRetry: { at: check.createdAt.toISOString(), summary: check.summary ?? "" } };
+    });
   }
 
   /** For each method, the newest check that reached an answer. */

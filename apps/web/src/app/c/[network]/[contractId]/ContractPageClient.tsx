@@ -15,7 +15,7 @@ import { WaitNote } from "@/components/WaitNote";
 import { api, apiErrorCode, apiErrorStatus, isUnreachable } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { badgeMarkdown } from "@/lib/links";
-import { currentVerdict, isRunning } from "@/lib/proof";
+import { couldNotFinish, currentVerdict, isRunning } from "@/lib/proof";
 import { isVerified, VERDICTS } from "@/lib/verdict";
 
 function registryNote(contract: ContractInfo) {
@@ -27,7 +27,7 @@ function registryNote(contract: ContractInfo) {
 function recheckResult(before: Level, now: Level, checks: Check[]) {
   const label = VERDICTS[now].full;
   if (before !== now) return `Check finished. The result changed from “${VERDICTS[before].full}” to “${label}”.`;
-  if (checks.some((check) => check.status === "ERROR")) return `Part of the check couldn't finish. The result is still “${label}”.`;
+  if (checks.some(couldNotFinish)) return `Part of the check couldn't finish. The result is still “${label}”.`;
   return `Check finished. The result is still “${label}”.`;
 }
 

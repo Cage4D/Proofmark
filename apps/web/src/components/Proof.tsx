@@ -6,20 +6,13 @@ import type { Check, ContractInfo, WasmInfo } from "@proofmark/shared";
 import { CopyField } from "./CopyButton";
 import { ExternalLink } from "./ExternalLink";
 import { Pill } from "./VerdictPill";
-import { shortHash, shortId } from "@/lib/format";
+import { shortHash, shortId, utc } from "@/lib/format";
 import { VERDICT_CONTRACT_ID, contractUrl, evidenceUrl, repoUrl, txUrl } from "@/lib/links";
 import { useVerdictRecord } from "@/lib/queries";
-import { PROOFS, findProof, isRunning, proofDetails, type ProofMethod } from "@/lib/proof";
+import { PROOFS, findProof, proofDetails, proofNote, type ProofMethod } from "@/lib/proof";
 import { VERDICTS } from "@/lib/verdict";
 
 const METHODS: ProofMethod[] = ["SEP58_REBUILD", "SEP55_ATTESTATION"];
-
-/** Server and browser may disagree on locale, so times are spelled out in UTC. */
-function utc(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return `${date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
-}
 
 function Fact({ label, children, note }: { label: string; children: ReactNode; note?: string }) {
   return <div><dt>{label}</dt><dd>{children}</dd>{note && <dd className="facts-note">{note}</dd>}</div>;
@@ -29,12 +22,8 @@ function ProofFact({ method, checks }: { method: ProofMethod; checks: Check[] })
   const { title, outcome } = PROOFS[method];
   const check = findProof(checks, method);
   const { tone, text } = outcome[check?.status ?? "NOT_APPLICABLE"];
-  const rebuilding = method === "SEP58_REBUILD" && check && isRunning(check);
   return (
-    <Fact
-      label={title}
-      note={rebuilding ? "Rebuilding from source. This usually takes 3 to 6 minutes. You can leave this page." : check?.status === "ERROR" ? check.summary : undefined}
-    >
+    <Fact label={title} note={check && proofNote(check)}>
       <Pill tone={tone}>{text}</Pill>
     </Fact>
   );

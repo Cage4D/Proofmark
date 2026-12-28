@@ -102,7 +102,7 @@ As of 26 Dec 2026:
 - **The Guard only reads contract calls.** Ordinary payments and account changes have no code to check, so it says so instead of giving a verdict. `guardedSign` throws on them unless your app handles them with `onNoContract`.
 - **Most contracts have no proof yet,** so the Guard warns about many honest ones too. "Not verified" means nobody has shown proof, not that the contract is bad. The warning also says whether any money goes to an unnamed address.
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.
-- **A check that can't finish never changes a verdict.** It shows as "Couldn't finish".
+- **A check that can't finish never changes a verdict.** The page keeps the last finished result, with its date, and says that the newer check couldn't finish.
 
 ## Unfinished / mocked
 
