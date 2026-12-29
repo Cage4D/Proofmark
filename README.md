@@ -95,7 +95,7 @@ Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 
 ## Known issues
 
-As of 26 Dec 2026:
+As of 29 Dec 2026:
 
 - **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
 - **One key does two jobs.** On testnet the same key issues Demo USDC and receives the copycat's 1%. Verdicts are recorded with a separate key, and the verdict contract's admin is a third key that the API never holds.
@@ -108,7 +108,7 @@ As of 26 Dec 2026:
 
 - **Prism mock (labelled mock):** `pnpm dev:mock` serves static example responses from `openapi/openapi.yaml` on `127.0.0.1:4010`. Use only for UI work; it is not real verification.
 - **SEP-55 signature check:** done with `sigstore`. We check the signature, that it was made by a GitHub workflow in that repo, and that the record names this exact code.
-- **Demo browser walkthrough:** the whole golden path was run on the live site on 23 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids-and-transactions). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
+- **Demo browser walkthrough:** the whole golden path was run on the live site on 29 Dec 2026, signed out, with a throwaway account. The Guard returned `WARN` for the copycat and nothing was signed. It returned `OK` for the real vault, and the deposit is the first one under [Testnet IDs](#testnet-ids-and-transactions). On mainnet the Guard is read-only: we tested it on calls to Blend's contracts, and never signed there.
 - **GitHub rebuild results:** `rebuild.yml` posts a signed callback when `vars.REBUILD_CALLBACK_URL` and `secrets.REBUILD_CALLBACK_SECRET` are set on the repo. We haven't set them, so on the hosted API the workflow result is picked up by the API's poller instead: it reads the `rebuild-result` artifact and applies it only when the run name, `checkId`, `wasmHash` and `originalHash` all match the queued check. Runs without a `check=` name (for example older runs) are ignored. The mismatch fixture's result was relayed from its `result.json` artifact to the signed callback before the poller existed.
 
 ## How to run
@@ -188,16 +188,16 @@ Base path `/v1`. `openapi/openapi.yaml` is authoritative.
 
 | What | ID |
 |---|---|
-| `orbit-vault` | `CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN` |
-| `orbit-vault-copycat` | `CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV` |
+| `orbit-vault` | `CBKZXOHL2Z7XZHRPKUS7P5HSNAEFP2F5S6TN46EJU2FB42LHQ3LKIOZC` |
+| `orbit-vault-copycat` | `CB45FU6F6MEEO4QTSNJTI4PMV7SGFMNKURNG5RPKVQQEC7JIFWW4NM5K` |
 | `proofmark-verdicts` | `CAYS2GXLFGALX4QOHX42EPY72SITEAKXHDMHBMSS6CZLZH7OZVOAI67O` |
-| Demo USDC | `CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX` |
-| **Rebuilt and matched** recorded for `orbit-vault`, 26 Dec 2026 | [`e6374b33…de0a65`](https://stellar.expert/explorer/testnet/tx/e6374b3310528b573082c59867514d716324f29469e850bd2a26bdc363de0a65) |
-| **Rebuilt and matched** recorded for `proofmark-verdicts` itself | [`43623b5b…694665`](https://stellar.expert/explorer/testnet/tx/43623b5bd43ec879681613293978e6b11062ab988da56f3cddd854a055694665) |
-| **Does not match its source** recorded for our test fixture | [`6e14efcf…7fc242`](https://stellar.expert/explorer/testnet/tx/6e14efcf26355e116574107ca20e0460206c0a46c8eba8246edbfdbf3f7fc242) |
-| 10 USDC deposited on the live demo after the Guard passed it | [`f2eaaf0c…caf3e0`](https://stellar.expert/explorer/testnet/tx/f2eaaf0c1337d11570d83813ee9ad82ccc028f8bec13f2476b1642f38ecaf3e0) |
+| Demo USDC | `CC5DMPN3PJ3WWKXPRFEGYVGYHS5VW53YK66F7JESTSQIVHR7QAOQKMMO` |
+| **Rebuilt and matched** recorded for `orbit-vault`, 29 Dec 2026 | [`b954d944…874cd0`](https://stellar.expert/explorer/testnet/tx/b954d944d599aef90ba47b958855844f2b7585cbbcb1c903f163c7a963874cd0) |
+| **Rebuilt and matched** recorded for `proofmark-verdicts` itself | [`2814370f…ad7193`](https://stellar.expert/explorer/testnet/tx/2814370f1f402c89245776d96e13d2feefda89433247b4af13dc410f54ad7193) |
+| **Does not match its source** recorded for our test fixture | [`fe12302a…9a0b4a`](https://stellar.expert/explorer/testnet/tx/fe12302a8b64d81d89c19347a87a7853dd4c97d2378ec6961aa62ffd2e9a0b4a) |
+| 10 USDC deposited on the live demo after the Guard passed it | [`41a4d937…429cb0`](https://stellar.expert/explorer/testnet/tx/41a4d9376e61a122d901b591d1a24c2145b2b885ac24351521d629d1c1429cb0) |
 
-There's no copycat deposit in this table: the Guard flagged it and we pressed **Don't sign**. Anyone can still choose to sign one in the demo, so the live feed may show some. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CD7MGLW4L7BP3QYEKMLDDMC7YDC5R2K5QLB5W57EP2M6JLCSO7X6NJYN) links the latest one.
+There's no copycat deposit in this table: the Guard flagged it and we pressed **Don't sign**. Anyone can still choose to sign one in the demo, so the live feed may show some. Each new check writes a new record, so the [contract page](https://proofmark-puce.vercel.app/c/testnet/CBKZXOHL2Z7XZHRPKUS7P5HSNAEFP2F5S6TN46EJU2FB42LHQ3LKIOZC) links the latest one.
 
 [docs/proof.md](docs/proof.md) has the full trail: source archive, build image, GitHub record, every rebuild, older transactions, and how we made the mismatch.
 
