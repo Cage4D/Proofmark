@@ -46,7 +46,7 @@ import { guardedSign } from "@proofmark/guard";
 
 const signed = await guardedSign(unsignedXdr, {
   network: "testnet", // or "mainnet"
-  apiBase: "https://proofmark-api-oahe.onrender.com",
+  apiBase: "https://proofmark-api-y1sp.onrender.com",
   sign: (xdr) => wallet.signTransaction(xdr),
   onWarning: (result) => askThePerson(result.summary, result.contracts),
 });
@@ -98,7 +98,7 @@ Count again with `node scripts/sample-mainnet.mjs`. It never calls our API.
 As of 26 Dec 2026:
 
 - **The hosted API sleeps when idle** (free tier), so the first request after a quiet spell can take about a minute. The site says so while you wait.
-- **One key does three jobs.** On testnet the same key records verdicts, issues Demo USDC and receives the copycat's 1%. The verdict contract's admin is a separate key that the API never holds.
+- **One key does two jobs.** On testnet the same key issues Demo USDC and receives the copycat's 1%. Verdicts are recorded with a separate key, and the verdict contract's admin is a third key that the API never holds.
 - **The Guard only reads contract calls.** Ordinary payments and account changes have no code to check, so it says so instead of giving a verdict. `guardedSign` throws on them unless your app handles them with `onNoContract`.
 - **Most contracts have no proof yet,** so the Guard warns about many honest ones too. "Not verified" means nobody has shown proof, not that the contract is bad. The warning also says whether any money goes to an unnamed address.
 - **"What it moves" covers Stellar assets.** Tokens with their own custom code aren't included, and the screen says so.

@@ -6,7 +6,7 @@ Proofmark tells you, before you sign a Stellar transaction, whether each contrac
 
 - Site: <https://proofmark-puce.vercel.app>
 - Demo: <https://proofmark-puce.vercel.app/demo> (no wallet, no account, funded with testnet money for you)
-- API: <https://proofmark-api-oahe.onrender.com/v1/health>. It sleeps when idle, so the first request can take about a minute.
+- API: <https://proofmark-api-y1sp.onrender.com/v1/health>. It sleeps when idle, so the first request can take about a minute.
 
 What to do on the site:
 

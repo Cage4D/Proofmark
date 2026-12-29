@@ -11,7 +11,7 @@ import { guardedSign } from "@proofmark/guard";
 
 const signed = await guardedSign(unsignedXdr, {
   network: "testnet", // or "mainnet"
-  apiBase: "https://proofmark-api-oahe.onrender.com",
+  apiBase: "https://proofmark-api-y1sp.onrender.com",
   sign: (xdr) => wallet.signTransaction(xdr),
   onWarning: (result) => askThePerson(result.summary, result.contracts),
 });
@@ -35,7 +35,7 @@ import { guardSigner } from "@proofmark/guard";
 const signTransaction = guardSigner(
   (xdr, options) => wallet.signTransaction(xdr, options),
   {
-    apiBase: "https://proofmark-api-oahe.onrender.com",
+    apiBase: "https://proofmark-api-y1sp.onrender.com",
     onWarning: (result) => askThePerson(result.summary, result.contracts),
     onNoContract: () => true, // ordinary payments have no code to check
   },

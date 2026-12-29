@@ -9,7 +9,7 @@
  */
 import { CASES, LEVELS, readRecord } from "./check-chain.mjs";
 
-const [hash, api = "https://proofmark-api-oahe.onrender.com"] = process.argv.slice(2);
+const [hash, api = "https://proofmark-api-y1sp.onrender.com"] = process.argv.slice(2);
 const cases = hash ? [{ name: hash.slice(0, 8), hash }] : CASES;
 
 const sha256 = async (text) =>

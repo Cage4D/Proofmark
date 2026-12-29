@@ -13,16 +13,15 @@ import { CASES, codeKey, instanceKey, RPC_URL, VERDICTS, VERIFIER, verdictKey } 
 
 /** About 60 days at 5 seconds a ledger, well under the network's maximum. */
 const EXTEND_TO = 1_036_800;
-const COPYCAT = { id: "CCXAHLIANF77A23MG3QUIJ5FEDX2LGZHYVPQQ6Y7ZFBJBLTLXOTCGYDV", hash: "2839a0550c66d6c39ba347835aa4d739cf2f2cb40a41a44d1849438425147b80" };
+const COPYCAT = { id: "CB45FU6F6MEEO4QTSNJTI4PMV7SGFMNKURNG5RPKVQQEC7JIFWW4NM5K", hash: "2839a0550c66d6c39ba347835aa4d739cf2f2cb40a41a44d1849438425147b80" };
 /** Every other code fingerprint our verifier has recorded a verdict for. Add new ones here. */
 const RECORDED = [
   COPYCAT.hash,
-  "4991e12fa1721a1399e124b06de51f0379bd79010c4d01d86d0f21f67ae3add9", // first orbit-vault
   "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9", // Blend pool factory
   "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2", // Blend backstop
   "25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439", // Reflector feed
 ];
-const DEMO_USDC = "CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX";
+const DEMO_USDC = "CC5DMPN3PJ3WWKXPRFEGYVGYHS5VW53YK66F7JESTSQIVHR7QAOQKMMO";
 
 const verdictsEntry = (parts: xdr.ScVal[]) =>
   xdr.LedgerKey.contractData(

@@ -37,7 +37,7 @@ const TX = {
   deposit: "6293b106279a8cf2ace69664c4f1c40216d1396629ea06b2955fafbcc60a44cd",
 };
 const placeholderId = (tail: string) => `C${"A".repeat(51)}${tail}`;
-const usdc: GuardRow = { contractId: "CAK2HWLFOHEMBC3MNREYND4OAHG65G3GKMQT2SXYK5ZG4NZYYZ3BLECX", name: "Demo USDC", level: "BUILT_IN", isBuiltIn: true, reason: "This is Stellar's built-in token contract. It has no custom code." };
+const usdc: GuardRow = { contractId: "CC5DMPN3PJ3WWKXPRFEGYVGYHS5VW53YK66F7JESTSQIVHR7QAOQKMMO", name: "Demo USDC", level: "BUILT_IN", isBuiltIn: true, reason: "This is Stellar's built-in token contract. It has no custom code." };
 const vault: GuardRow = { contractId: DEMO_VAULT_ID, name: "Orbit Vault", level: "MATCHED", isBuiltIn: false, reason: `We rebuilt this from ${repo} at ${commit} and got identical code.` };
 const copycat: GuardRow = { contractId: DEMO_COPYCAT_ID, name: "Orbit Vault (copycat, for the demo)", level: "NONE", isBuiltIn: false, reason: "No build proof found for this code." };
 const mismatch: GuardRow = { ...copycat, contractId: "CAQR7PTJL4346MHFLGIIEQEVRTNXV3TNXTPDHJCSL5T6TIGFORDG7KOX", name: "Mismatch fixture", level: "MISMATCH", reason: "The published source builds different code from what is on-chain." };
