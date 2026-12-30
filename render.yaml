@@ -8,9 +8,10 @@ services:
     name: proofmark-api
     runtime: node
     plan: free
+    # The database is synced here, not at start: the start command runs every time a sleeping API wakes.
     # devDependencies are needed to build, and NODE_ENV=production would skip them.
-    buildCommand: npx -y pnpm@10.32.1 install --frozen-lockfile --prod=false && npx -y pnpm@10.32.1 --filter @proofmark/shared build && npx -y pnpm@10.32.1 --filter @proofmark/api prisma:generate && npx -y pnpm@10.32.1 --filter @proofmark/api build
-    startCommand: npx -y pnpm@10.32.1 --filter @proofmark/api prisma:push && npx -y pnpm@10.32.1 --filter @proofmark/api start:prod
+    buildCommand: npx -y pnpm@10.32.1 install --frozen-lockfile --prod=false && npx -y pnpm@10.32.1 --filter @proofmark/shared build && npx -y pnpm@10.32.1 --filter @proofmark/api prisma:generate && npx -y pnpm@10.32.1 --filter @proofmark/api build && npx -y pnpm@10.32.1 --filter @proofmark/api exec prisma db push --skip-generate
+    startCommand: node apps/api/dist/src/main.js
     healthCheckPath: /v1/health
     envVars:
       - { key: NODE_VERSION, value: 22.12.0 }
